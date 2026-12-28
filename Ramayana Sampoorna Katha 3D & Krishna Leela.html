@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#101824">
+  <title>Ramayana: Sampoorna Katha 3D &amp; Krishna Leela</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0f172a; color: #f8fafc;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    /* Screen Flash Overlay */
+    #flashOverlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 8;
+      opacity: 0; transition: opacity 0.2s ease-out; background: #fde047;
+    }
+
+    /* Top HUD */
+    #hud {
+      position: fixed; top: max(6px, env(safe-area-inset-top)); left: 6px; right: 6px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+      pointer-events: none; z-index: 5; text-shadow: 0 2px 5px rgba(0,0,0,0.9);
+    }
+    .pill {
+      background: rgba(12, 18, 28, 0.86);
+      border: 1px solid rgba(234, 179, 8, 0.65);
+      border-radius: 12px; padding: 6px 10px;
+      font-size: 9.8px; line-height: 1.3; backdrop-filter: blur(8px);
+      max-width: min(275px, 64vw);
+    }
+    .pill b { color: #fcd34d; letter-spacing: 0.3px; }
+    #activeCharBadge { color: #7dd3fc; font-weight: 800; font-size: 9.5px; }
+    #warPill { color: #fde68a; font-weight: 700; margin-top: 2px; font-size: 9px; }
+    #storyBar {
+      margin-top: 4px; padding: 4px 7px; border-radius: 8px;
+      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(251, 191, 36, 0.65);
+      color: #fef08a; font-size: 8.8px; font-weight: 700; line-height: 1.25;
+    }
+    #storyBar b { color: #fb923c; }
+    #missionDist { color: #38bdf8; font-weight: 800; font-size: 8.6px; margin-left: 4px; }
+    #ramaHpWrap {
+      margin-top: 3px; width: 100%; height: 7px;
+      background: rgba(0,0,0,0.68); border: 1px solid rgba(74, 222, 128, 0.72);
+      border-radius: 99px; overflow: hidden;
+    }
+    #ramaHpFill {
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, #16a34a, #4ade80);
+      transition: width 0.12s linear;
+    }
+
+    /* Collapsible Info Drawer */
+    #infoWrap { pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    .topBtnRow { display: flex; gap: 4px; }
+    .topBtn {
+      border-radius: 10px; padding: 6px 9px; font-size: 9.2px; font-weight: 800;
+      cursor: pointer; touch-action: manipulation; border: 1px solid;
+    }
+    #infoToggle { background: rgba(30, 41, 59, 0.92); color: #fcd34d; border-color: rgba(251, 191, 36, 0.65); }
+    #soundToggle { background: rgba(20, 83, 45, 0.92); color: #bbf7d0; border-color: rgba(74, 222, 128, 0.65); }
+    #soundToggle.off { background: rgba(127, 29, 29, 0.92); color: #fecaca; border-color: rgba(248, 113, 113, 0.65); }
+    #infoPanel {
+      display: none; max-width: min(295px, 74vw); max-height: 46vh; overflow-y: auto;
+      background: rgba(10, 15, 25, 0.92); padding: 8px 10px; border-radius: 12px;
+      border: 1px solid rgba(234, 179, 8, 0.55); font-size: 9.2px; line-height: 1.4; color: #fde68a;
+    }
+    #infoPanel.open { display: block; }
+    #infoPanel div { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 3px; }
+
+    /* Circular Mini-Map Radar */
+    #minimap {
+      position: fixed; left: 8px; top: 132px; width: 86px; height: 86px;
+      border-radius: 50%; border: 2px solid rgba(251, 191, 36, 0.82);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.65); z-index: 5; pointer-events: none;
+      background: rgba(10, 16, 26, 0.9);
+    }
+
+    /* Hindi Dialogue Banner */
+    #hindiBanner {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: max(158px, calc(env(safe-area-inset-bottom) + 150px));
+      max-width: min(520px, 92vw); width: max-content;
+      background: rgba(10, 14, 24, 0.93);
+      border: 1.5px solid #eab308; color: #fef9c3;
+      padding: 8px 14px; border-radius: 14px;
+      font-size: 12px; line-height: 1.42; font-weight: 600;
+      text-align: center; z-index: 6; pointer-events: none;
+      opacity: 0; transition: opacity 0.25s ease;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.75);
+    }
+    #hindiSpeaker { color: #fbbf24; font-size: 9.5px; font-weight: 800; letter-spacing: 0.6px; margin-bottom: 2px; display: block; }
+
+    /* Coronation Banner */
+    #coronationBanner {
+      position: fixed; top: 122px; left: 50%; transform: translateX(-50%);
+      max-width: min(440px, 88vw); padding: 8px 16px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(120, 53, 15, 0.94), rgba(180, 83, 9, 0.94));
+      border: 2px solid #fde047; color: #fef9c3; font-size: 11px; font-weight: 800;
+      text-align: center; z-index: 6; pointer-events: none; display: none;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+    }
+
+    /* Boss HP Bar */
+    #bossWrap {
+      position: fixed; top: 88px; left: 50%; transform: translateX(-50%);
+      width: min(270px, 70vw); display: none; z-index: 5; pointer-events: none; text-align: center;
+    }
+    #bossName { font-size: 10px; font-weight: 800; color: #fca5a5; letter-spacing: 0.9px; margin-bottom: 3px; text-shadow: 0 2px 4px #000; }
+    #bossBg { width: 100%; height: 9px; background: rgba(0,0,0,0.82); border: 1px solid #ef4444; border-radius: 99px; overflow: hidden; }
+    #bossFill { width: 100%; height: 100%; background: linear-gradient(90deg, #b91c1c, #f97316); transition: width 0.15s; }
+
+    /* Full 360° Look Drag Zone (open screen area) */
+    #look {
+      position: fixed; inset: 12% 0 26% 24%;
+      pointer-events: auto; touch-action: none; z-index: 3;
+    }
+
+    /* Controls */
+    #controls {
+      position: fixed; left: 8px; right: 8px; bottom: max(10px, env(safe-area-inset-bottom));
+      display: flex; justify-content: space-between; align-items: flex-end;
+      pointer-events: none; z-index: 7;
+    }
+    #movePad {
+      width: 106px; height: 106px; border-radius: 50%;
+      background: rgba(255,255,255,0.12); border: 2px solid rgba(252,211,77,0.58);
+      position: relative; pointer-events: auto; touch-action: none;
+    }
+    #stick {
+      position: absolute; width: 40px; height: 40px; border-radius: 50%;
+      left: 50%; top: 50%; transform: translate(-50%, -50%);
+      background: radial-gradient(circle at 35% 35%, #fde68a, #b45309);
+      border: 2px solid rgba(255,255,255,0.75);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    #actions {
+      display: grid; grid-template-columns: repeat(4, 52px); gap: 5px;
+      pointer-events: auto;
+    }
+    button.act {
+      height: 36px; border-radius: 10px;
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
+      font-size: 7.4px; font-weight: 800; letter-spacing: 0.1px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.5); touch-action: manipulation; cursor: pointer;
+      padding: 2px; line-height: 1.08;
+    }
+    button.act:active, button.act.on {
+      background: linear-gradient(135deg, #b45309, #ea580c);
+      border-color: #fef08a; color: #fff;
+    }
+    #btnSwitch { background: linear-gradient(135deg, #0369a1, #1d4ed8); }
+    #btnTalk { background: linear-gradient(135deg, #15803d, #16a34a); }
+    #btnVehicle { background: linear-gradient(135deg, #7c2d12, #c2410c); }
+    #btnShakti { background: linear-gradient(135deg, #7e22ce, #c026d3); }
+    #btnDodge { background: linear-gradient(135deg, #0f766e, #0284c7); }
+
+    /* Defeat / Retry Overlay */
+    #defeatOverlay {
+      position: fixed; inset: 0; z-index: 9998;
+      background: rgba(40, 8, 12, 0.88); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    #defeatOverlay.show { display: flex; }
+    #defeatCard {
+      max-width: 380px; width: 100%; padding: 22px 20px; border-radius: 22px;
+      border: 2px solid #ef4444; background: rgba(15, 23, 42, 0.96);
+      text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.85);
+    }
+    #defeatCard h2 { margin: 0 0 8px; color: #fca5a5; font-size: 20px; }
+    #defeatCard p { margin: 0 0 14px; color: #e2e8f0; font-size: 13px; line-height: 1.45; }
+    #btnRetryWar {
+      padding: 12px 26px; border-radius: 12px; border: 0; cursor: pointer;
+      background: linear-gradient(135deg, #dc2626, #ea580c);
+      color: #fff; font-size: 13px; font-weight: 800; letter-spacing: 0.5px;
+    }
+
+    /* Startup Overlay */
+    #overlay {
+      position: fixed; inset: 0; z-index: 9999; pointer-events: auto;
+      background: radial-gradient(circle at 50% 28%, rgba(56, 30, 16, 0.96), rgba(7, 11, 20, 0.98));
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    #card {
+      max-width: 480px; width: 100%; padding: 20px 18px; border-radius: 22px;
+      border: 1.5px solid rgba(251, 191, 36, 0.78);
+      background: linear-gradient(155deg, rgba(30, 41, 59, 0.97), rgba(45, 22, 14, 0.97));
+      text-align: center; box-shadow: 0 24px 70px rgba(0,0,0,0.9);
+    }
+    #card h1 {
+      font-size: 20px; line-height: 1.18; margin: 0 0 8px;
+      color: #fcd34d; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    #card p { font-size: 11.4px; line-height: 1.46; color: #e2e8f0; margin: 7px 0; }
+    #errorText { color: #fca5a5; font-size: 11.5px; display: none; margin: 8px 0; word-break: break-word; }
+    #start {
+      margin-top: 10px; padding: 13px 30px; border-radius: 14px; border: 0;
+      background: linear-gradient(135deg, #d97706, #b45309);
+      color: #fff; font-size: 14px; font-weight: 800; letter-spacing: 0.6px;
+      cursor: pointer; touch-action: manipulation;
+      box-shadow: 0 6px 20px rgba(217, 119, 6, 0.55);
+    }
+    #start:active { transform: scale(0.97); }
+    small { color: #94a3b8; font-size: 10px; display: block; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div id="flashOverlay"></div>
+
+  <!-- Top HUD -->
+  <div id="hud">
+    <div class="pill">
+      <b id="zoneName">AYODHYA MAHAL COURTYARD</b><br>
+      <span id="activeCharBadge">PLAYING: LORD RAMA</span><br>
+      <span id="statsLine">ENERGY 100 · GROUND</span>
+      <div id="ramaHpWrap"><div id="ramaHpFill"></div></div>
+      <div id="warPill">VANAR 14 · RAKSHASA 16 · HP 100</div>
+      <div id="storyBar"><b>BAL KAND:</b> Explore Ayodhya &amp; Gurukul <span id="missionDist"></span></div>
+    </div>
+    <div id="infoWrap">
+      <div class="topBtnRow">
+        <button class="topBtn" id="soundToggle">SOUND: ON</button>
+        <button class="topBtn" id="infoToggle">JOURNEY ▾</button>
+      </div>
+      <div id="infoPanel">
+        <div><b>1. Ayodhya Courtyard (Z +460):</b> Ram Janm cradle, family, Guru Vashishtha &amp; archery targets.</div>
+        <div><b>2. Mithila East (X +165, Z +330):</b> Break Shiva Dhanush (E), Parashuram samvad, 4 weddings &amp; running <b>दूत पत्र</b> messenger to Dasharatha.</div>
+        <div><b>3. Ayodhya Return &amp; Vanvas:</b> Bharat, Shatrughna &amp; 3 bahus stay; Rama, Sita &amp; Lakshmana go to Vanvas.</div>
+        <div><b>4. Sarayu Ghat (Z +260):</b> River bridge &amp; Kevat boat crossing.</div>
+        <div><b>5. Panchvati &amp; Kishkindha (Z +160 to +20):</b> Marich deer, Sita Haran, Jatayu, Shabari, Hanuman (one-time hug), Sugreev &amp; Bali ambush.</div>
+        <div><b>6. Samudra Tat &amp; Ram Setu (Z -115 to -325):</b> Walk near shore &amp; press E to build "राम" bridge.</div>
+        <div><b>7. Ashok Vatika &amp; Lanka (Z -340 to -450):</b> Vibhishan &amp; Lanka Dahan.</div>
+        <div><b>8. Yuddh Bhumi Arena (Z -480):</b> AI allies fight together; ONLY Lord Rama can slay Ravana (ASTRA / T).</div>
+        <div><b>9. Post-Ravana Upgrades:</b> Calm Pushpaka Vimana steering (A/D, Q/Z, 2.5m–22m) + Dwapar Yug Portal (X +24, Z +450) to <b>Gokul Dham (Krishna Leela)</b>, Raasleela (R), Govardhan (E), Dahi Handi (E) &amp; Mama Kansa (T).</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Circular Mini-Map Radar -->
+  <canvas id="minimap" width="86" height="86"></canvas>
+
+  <!-- Coronation Banner -->
+  <div id="coronationBanner"></div>
+
+  <!-- Hindi Dialogue Banner -->
+  <div id="hindiBanner">
+    <span id="hindiSpeaker"></span>
+    <span id="hindiText"></span>
+  </div>
+
+  <!-- Boss HP Bar -->
+  <div id="bossWrap">
+    <div id="bossName">DASHANAN RAVANA</div>
+    <div id="bossBg"><div id="bossFill"></div></div>
+  </div>
+
+  <!-- Defeat / Retry Overlay -->
+  <div id="defeatOverlay">
+    <div id="defeatCard">
+      <h2>युद्ध में पराजय!</h2>
+      <p>प्रभु श्री राम युद्ध में घायल हो गए!<br>Gather your Shakti and retry the battle.</p>
+      <button id="btnRetryWar" type="button">RETRY BATTLE</button>
+    </div>
+  </div>
+
+  <!-- Right-side 360° Look Drag Zone -->
+  <div id="look"></div>
+
+  <!-- Controls -->
+  <div id="controls">
+    <div id="movePad"><div id="stick"></div></div>
+    <div id="actions">
+      <button class="act" id="btnSwitch">SWITCH<br>(C)</button>
+      <button class="act" id="btnTalk">TALK/<br>ACT (E)</button>
+      <button class="act" id="btnSprint">SPRINT</button>
+      <button class="act" id="btnJump">JUMP</button>
+      <button class="act" id="btnFly">FLY<br>(F)</button>
+      <button class="act" id="btnUp">UP ▲</button>
+      <button class="act" id="btnDown">DOWN ▼</button>
+      <button class="act" id="btnStrike">STRIKE/<br>ATK</button>
+      <button class="act" id="btnDodge">DODGE</button>
+      <button class="act" id="btnShakti">ASTRA<br>(T)</button>
+      <button class="act" id="btnVehicle">MOUNT<br>(V)</button>
+      <button class="act" id="btnDayNight">TIME:<br>DAY</button>
+      <button class="act" id="btnView" style="background:linear-gradient(135deg,#0f766e,#0369a1);">VIEW<br>(Sh+C)</button>
+      <button class="act" id="btnDance" style="background:linear-gradient(135deg,#a21caf,#ec4899);">RAAS<br>(R)</button>
+    </div>
+  </div>
+
+  <!-- Startup Overlay -->
+  <div id="overlay">
+    <div id="card">
+      <h1>Ramayana: Sampoorna Katha 3D<br>&amp; Krishna Leela</h1>
+      <p>Seamless open-world journey from Ayodhya Mahal (Z=+460m), Mithila East (X=+165, Z=+330), Kishkindha, Ram Setu ("राम") &amp; Golden Lanka (Z=-480m) — plus the post-Ravana <b>Dwapar Yug Portal</b> to <b>Gokul Dham (Krishna Leela)</b>!</p>
+      <p><b>Controls:</b> Joystick / WASD · Drag open area for 360° look · Wheel Zoom · <b>Shift+C</b> VIEW · <b>C</b> Switch · <b>E</b> Talk/Act · <b>V</b> Mount · <b>F</b> Fly/Pushpaka · <b>Q/Z</b> Altitude · <b>R</b> Raasleela · <b>T</b> Astra/Chakra</p>
+      <div id="errorText"></div>
+      <button id="start" type="button">ENTER THE WORLD</button>
+      <small id="loadStatus">Loading Three.js r128…</small>
+    </div>
+  </div>
+
+  <script>
+  window.__GAME_STARTED__ = false;
+  window.__ENGINE_READY__ = false;
+
+  (function () {
+    var overlay = document.getElementById('overlay');
+    var startBtn = document.getElementById('start');
+    var errBox = document.getElementById('errorText');
+    var loadStatus = document.getElementById('loadStatus');
+
+    function showError(msg) {
+      try {
+        if (overlay) overlay.style.display = 'flex';
+        if (errBox) { errBox.style.display = 'block'; errBox.textContent = 'Notice: ' + msg; }
+        if (loadStatus) loadStatus.textContent = 'Tap RETRY or open in Google Chrome.';
+        if (startBtn) { startBtn.textContent = 'RETRY'; startBtn.disabled = false; startBtn.onclick = function () { location.reload(); }; }
+      } catch (e) {}
+    }
+
+    // ---- WEB AUDIO API SYNTHESIZED SFX ----
+    var audioCtx = null, sfxEnabled = true, droneOsc1 = null, droneOsc2 = null, droneGain = null;
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+        if (audioCtx && !droneOsc1) {
+          droneGain = audioCtx.createGain();
+          droneGain.gain.setValueAtTime(sfxEnabled ? 0.025 : 0.0001, audioCtx.currentTime);
+          droneGain.connect(audioCtx.destination);
+          droneOsc1 = audioCtx.createOscillator(); droneOsc1.type = 'sine'; droneOsc1.frequency.value = 130.81;
+          droneOsc2 = audioCtx.createOscillator(); droneOsc2.type = 'triangle'; droneOsc2.frequency.value = 196.0;
+          droneOsc1.connect(droneGain); droneOsc2.connect(droneGain);
+          droneOsc1.start(); droneOsc2.start();
+        }
+      } catch (e) {}
+    }
+    function playTone(freq, type, dur, vol, slideTo) {
+      try {
+        if (!sfxEnabled || !audioCtx) return;
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type || 'sine'; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+        g.gain.setValueAtTime(vol || 0.12, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+    function playBell() { playTone(520, 'sine', 1.2, 0.14); playTone(1040, 'triangle', 0.8, 0.05); }
+    function playShankh() { playTone(220, 'sawtooth', 1.2, 0.07, 294); playTone(440, 'sine', 1.1, 0.05, 446); }
+    function playBow() { playTone(680, 'triangle', 0.13, 0.12, 180); }
+    function playGada() { playTone(140, 'triangle', 0.22, 0.2, 42); }
+    function playJump() { playTone(160, 'sine', 0.22, 0.08, 420); }
+    function playThunder() { playTone(95, 'sawtooth', 0.7, 0.22, 28); }
+    function playSolemnTone() { playTone(174.61, 'sine', 2.0, 0.11, 130.81); }
+    function playStoneSplash() { playTone(140, 'triangle', 0.18, 0.16, 60); setTimeout(function () { playTone(260, 'sine', 0.2, 0.08, 120); }, 70); }
+    function playWeddingChime() { [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { setTimeout(function () { playTone(f, 'sine', 0.55, 0.09); }, i * 120); }); }
+    function playNeigh() { playTone(560, 'sawtooth', 0.28, 0.08, 340); }
+    function playFluteMelody() {
+      [523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25].forEach(function (f, i) {
+        setTimeout(function () { playTone(f, 'sine', 0.36, 0.085); }, i * 240);
+      });
+    }
+
+    document.getElementById('soundToggle').addEventListener('click', function () {
+      sfxEnabled = !sfxEnabled;
+      this.textContent = sfxEnabled ? 'SOUND: ON' : 'SOUND: OFF';
+      this.classList.toggle('off', !sfxEnabled);
+      if (sfxEnabled) initAudio();
+      if (droneGain && audioCtx) droneGain.gain.setTargetAtTime(sfxEnabled ? 0.025 : 0.0001, audioCtx.currentTime, 0.08);
+      if (!sfxEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
+    });
+    document.getElementById('infoToggle').addEventListener('click', function () {
+      document.getElementById('infoPanel').classList.toggle('open');
+    });
+
+    // ---- HINDI SUBTITLES + WEB SPEECH API (hi-IN) ----
+    var bannerEl = document.getElementById('hindiBanner');
+    var speakerEl = document.getElementById('hindiSpeaker');
+    var textEl = document.getElementById('hindiText');
+    var coronationBanner = document.getElementById('coronationBanner');
+    var bannerTimer = 0;
+    function speakHindi(speaker, hindiText, dur) {
+      try {
+        speakerEl.textContent = speaker; textEl.textContent = hindiText;
+        bannerEl.style.opacity = '1'; bannerTimer = dur || 4.8;
+        if (sfxEnabled && window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(hindiText);
+          u.lang = 'hi-IN'; u.rate = 0.96;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) {}
+    }
+
+    var startRequested = false;
+    function enterWorldHandler(e) {
+      if (e && e.cancelable && e.type === 'touchend') e.preventDefault();
+      if (window.__GAME_STARTED__) return;
+      startRequested = true;
+      if (!window.__ENGINE_READY__) {
+        loadStatus.textContent = 'Preparing 3D world… please wait.';
+        startBtn.textContent = 'LOADING…'; startBtn.disabled = true;
+        return;
+      }
+      window.__GAME_STARTED__ = true;
+      overlay.style.display = 'none';
+      initAudio(); playShankh();
+      speakHindi('अयोध्या धाम', 'जय श्री राम! अयोध्या महल से पूर्व में मिथिला राज्य और दक्षिण में स्वर्ण लंका तक की अखंड यात्रा प्रारंभ हुई।', 5.2);
+    }
+    startBtn.addEventListener('click', enterWorldHandler);
+    startBtn.addEventListener('touchend', enterWorldHandler, { passive: false });
+
+    // ---- AUTOMATIC 2D CANVAS SAFE-MODE FALLBACK ----
+    function startFallbackGame() {
+      if (window.__FALLBACK_STARTED__) return;
+      window.__FALLBACK_STARTED__ = true;
+      window.__ENGINE_READY__ = true;
+      var c = document.createElement('canvas');
+      c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block;touch-action:none;';
+      document.body.insertBefore(c, document.body.firstChild);
+      var ctx = c.getContext('2d'), w = 0, h = 0, px = 0, py = 0;
+      function resize() { w = c.width = window.innerWidth; h = c.height = window.innerHeight; }
+      resize(); window.addEventListener('resize', resize);
+      function draw() {
+        var g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#4f46e5'); g.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#fef08a'; ctx.font = 'bold 20px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('RAMAYANA: SAMPOORNA KATHA (2D SAFE MODE)', w / 2, h * 0.22);
+        ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(w / 2 + px, h * 0.6 + py, 18, 0, Math.PI * 2); ctx.fill();
+        requestAnimationFrame(draw);
+      }
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'a' || e.key === 'ArrowLeft') px -= 16;
+        if (e.key === 'd' || e.key === 'ArrowRight') px += 16;
+        if (e.key === 'w' || e.key === 'ArrowUp') py -= 16;
+        if (e.key === 's' || e.key === 'ArrowDown') py += 16;
+      });
+      loadStatus.textContent = '2D Safe Mode ready — tap ENTER THE WORLD!';
+      draw();
+      if (startRequested) { startBtn.disabled = false; startBtn.textContent = 'ENTER THE WORLD'; enterWorldHandler(); }
+    }
+
+    // ---- SEQUENTIAL 3-CDN THREE.JS R128 LOADER ----
+    var cdns = [
+      'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+      'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+      'https://unpkg.com/three@0.128.0/build/three.min.js'
+    ];
+    function loadThree(idx) {
+      if (idx >= cdns.length) { startFallbackGame(); return; }
+      var s = document.createElement('script');
+      var done = false;
+      var to = setTimeout(function () { if (done) return; done = true; try { s.remove(); } catch (e) {} loadThree(idx + 1); }, 8000);
+      s.src = cdns[idx]; s.async = true;
+      s.onload = function () { if (done) return; done = true; clearTimeout(to); if (window.THREE) startGame(); else loadThree(idx + 1); };
+      s.onerror = function () { if (done) return; done = true; clearTimeout(to); loadThree(idx + 1); };
+      document.head.appendChild(s);
+    }
+
+    function startGame() {
+      try {
+        var scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xc98c63);
+        scene.fog = new THREE.FogExp2(0xb87e59, 0.0022);
+
+        var camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 1000);
+        var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+        renderer.physicallyCorrectLights = true;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+        document.body.insertBefore(renderer.domElement, document.body.firstChild);
+
+        var hemiLight = new THREE.HemisphereLight(0xffe9d0, 0x304038, 1.55);
+        scene.add(hemiLight);
+        var sun = new THREE.DirectionalLight(0xffdfb0, 2.0);
+        sun.position.set(-90, 150, 120);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(1024, 1024);
+        sun.shadow.camera.left = -280; sun.shadow.camera.right = 280;
+        sun.shadow.camera.top = 320; sun.shadow.camera.bottom = -320;
+        scene.add(sun);
+
+        // ---- PROCEDURAL PBR TEXTURES ----
+        function makeTex(base, accent, repeat, brick) {
+          var c = document.createElement('canvas'); c.width = 128; c.height = 128;
+          var x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 128, 128);
+          if (brick) {
+            x.strokeStyle = accent; x.lineWidth = 2;
+            for (var y = 0; y < 128; y += 24) {
+              x.beginPath(); x.moveTo(0, y); x.lineTo(128, y); x.stroke();
+              var off = (y / 24) % 2 ? 16 : 0;
+              for (var bx = off; bx < 128; bx += 32) { x.beginPath(); x.moveTo(bx, y); x.lineTo(bx, y + 24); x.stroke(); }
+            }
+          } else {
+            for (var i = 0; i < 420; i++) {
+              x.fillStyle = accent; x.globalAlpha = 0.18;
+              x.fillRect(Math.random() * 128, Math.random() * 128, 4, 4);
+            }
+          }
+          var t = new THREE.CanvasTexture(c);
+          t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat || 8, repeat || 8);
+          return t;
+        }
+        function makeNameLabel(text, colorHex) {
+          var c = document.createElement('canvas'); c.width = 256; c.height = 52;
+          var x = c.getContext('2d');
+          x.fillStyle = 'rgba(10,15,25,0.82)'; x.fillRect(8, 6, 240, 40);
+          x.strokeStyle = colorHex || '#fcd34d'; x.lineWidth = 3; x.strokeRect(8, 6, 240, 40);
+          x.fillStyle = colorHex || '#fcd34d'; x.font = 'bold 17px system-ui, sans-serif';
+          x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 26);
+          var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+          sp.scale.set(4.1, 0.85, 1); sp.position.set(0, 4.95, 0);
+          return sp;
+        }
+        function addMesh(parent, geo, mat, x, y, z) {
+          var m = new THREE.Mesh(geo, mat);
+          m.position.set(x || 0, y || 0, z || 0);
+          m.castShadow = true; m.receiveShadow = true;
+          parent.add(m); return m;
+        }
+        function getGroundY(x, z) {
+          if (z > 246 && z < 274 && Math.abs(x) < 11) return 1.0; // Sarayu/Ganga bridge
+          if (z <= -115 && z >= -325 && Math.abs(x) < 8.5) return 0.9; // Ram Setu path
+          return 0;
+        }
+        function isSolidAt(x, z) {
+          if (z > 422 && z < 498 && Math.abs(x) > 34 && Math.abs(x) < 43) return true;
+          if (z > 494 && Math.abs(x) < 40) return true;
+          // Mithila East Vivah Mandap pillars (centered at X=+165, Z=+355)
+          var mx = x - 165, mz = z - 355;
+          var pillars = [[-11, -11], [11, -11], [-11, 11], [11, 11], [0, 0]];
+          for (var ci = 0; ci < pillars.length; ci++) if (Math.hypot(mx - pillars[ci][0], mz - pillars[ci][1]) < 2.5) return true;
+          return false;
+        }
+
+        // ---- MATERIALS ----
+        var grassMat = new THREE.MeshStandardMaterial({ map: makeTex('#465d37', '#2f4024', 24, false), roughness: 0.94 });
+        var lankaGroundMat = new THREE.MeshStandardMaterial({ map: makeTex('#4b2e26', '#7c2d12', 16, false), roughness: 0.9 });
+        var sandstoneMat = new THREE.MeshStandardMaterial({ map: makeTex('#c29368', '#8c6239', 3, true), roughness: 0.84 });
+        var darkStoneMat = new THREE.MeshStandardMaterial({ map: makeTex('#5d5348', '#332c24', 3, true), roughness: 0.92 });
+        var roadMat = new THREE.MeshStandardMaterial({ map: makeTex('#9c8260', '#6e583d', 8, false), roughness: 0.9 });
+        var goldMat = new THREE.MeshStandardMaterial({ map: makeTex('#d4a038', '#996b13', 2, false), roughness: 0.28, metalness: 0.72 });
+        var glowGoldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+        var carpetMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.85 });
+        var barkMat = new THREE.MeshStandardMaterial({ color: 0x4a3424, roughness: 0.95 });
+        var waterMat = new THREE.MeshStandardMaterial({ color: 0x1d4e78, roughness: 0.22, metalness: 0.35, transparent: true, opacity: 0.88 });
+        var fireMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+        var shivGlowMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+
+        // ---- SKY DOME, STARS & SUN ----
+        var skyMat = new THREE.MeshBasicMaterial({ color: 0xd99b6c, side: THREE.BackSide });
+        addMesh(scene, new THREE.SphereGeometry(820, 16, 12), skyMat, 0, 0, 0);
+        var sunOrb = addMesh(scene, new THREE.SphereGeometry(28, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff0b3 }), -140, 210, -340);
+        var starGeo = new THREE.BufferGeometry(), starPos = [];
+        for (var st = 0; st < 240; st++) {
+          var sa = Math.random() * Math.PI * 2, sr = 380 + Math.random() * 240;
+          starPos.push(Math.cos(sa) * sr, 95 + Math.random() * 280, Math.sin(sa) * sr);
+        }
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+        var starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 3.0, transparent: true, opacity: 0 });
+        scene.add(new THREE.Points(starGeo, starMat));
+
+        // ---- CONTINUOUS TERRAIN & ROADS ----
+        addMesh(scene, new THREE.PlaneGeometry(660, 720), grassMat, 60, 0, 220).rotation.x = -Math.PI / 2;
+        addMesh(scene, new THREE.PlaneGeometry(540, 320), lankaGroundMat, 0, 0, -450).rotation.x = -Math.PI / 2;
+        addMesh(scene, new THREE.PlaneGeometry(580, 210), waterMat, 0, -0.45, -220).rotation.x = -Math.PI / 2; // Ocean
+        addMesh(scene, new THREE.PlaneGeometry(540, 28), waterMat, 0, -0.2, 260).rotation.x = -Math.PI / 2; // Sarayu/Ganga Ghat
+        addMesh(scene, new THREE.BoxGeometry(16, 1.3, 30), sandstoneMat, 0, 0.45, 260); // River bridge
+        addMesh(scene, new THREE.PlaneGeometry(240, 14), waterMat, 0, -0.22, 130).rotation.x = -Math.PI / 2; // Godavari river
+        addMesh(scene, new THREE.BoxGeometry(12, 0.14, 960), roadMat, 0, 0.08, 0); // Main North-South Road
+        addMesh(scene, new THREE.BoxGeometry(185, 0.14, 10), roadMat, 90, 0.08, 330); // Eastward Mithila Road
+
+        // ---- FLICKERING DIYAS ----
+        var diyas = [];
+        function addDiya(parent, x, y, z) {
+          addMesh(parent, new THREE.CylinderGeometry(0.32, 0.18, 0.2, 8), darkStoneMat, x, y, z);
+          diyas.push(addMesh(parent, new THREE.ConeGeometry(0.18, 0.56, 6), fireMat, x, y + 0.34, z));
+        }
+
+        // ---- ZONE 1: AYODHYA MAHAL COURTYARD (Z=+460) ----
+        var ayodhya = new THREE.Group(); ayodhya.position.set(0, 0, 460); scene.add(ayodhya);
+        addMesh(ayodhya, new THREE.BoxGeometry(80, 0.6, 80), sandstoneMat, 0, 0.2, 0);
+        addMesh(ayodhya, new THREE.BoxGeometry(8, 0.7, 74), carpetMat, 0, 0.3, 0);
+        addMesh(ayodhya, new THREE.BoxGeometry(4, 14, 72), sandstoneMat, -38, 7, 0);
+        addMesh(ayodhya, new THREE.BoxGeometry(4, 14, 72), sandstoneMat, 38, 7, 0);
+        addMesh(ayodhya, new THREE.BoxGeometry(76, 14, 4), sandstoneMat, 0, 7, 38);
+        addMesh(ayodhya, new THREE.SphereGeometry(10, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), goldMat, 0, 14, 24);
+        for (var pz = -26; pz <= 26; pz += 13) {
+          addMesh(ayodhya, new THREE.CylinderGeometry(0.6, 0.75, 11, 8), goldMat, -14, 5.5, pz);
+          addMesh(ayodhya, new THREE.CylinderGeometry(0.6, 0.75, 11, 8), goldMat, 14, 5.5, pz);
+          addDiya(ayodhya, -12, 0.6, pz); addDiya(ayodhya, 12, 0.6, pz);
+        }
+        var cradle = new THREE.Group(); cradle.position.set(-10, 0.6, 8); ayodhya.add(cradle);
+        addMesh(cradle, new THREE.BoxGeometry(3.2, 0.9, 2.1), goldMat, 0, 0.9, 0);
+        addMesh(cradle, new THREE.SphereGeometry(0.45, 8, 8), shivGlowMat, 0, 1.5, 0);
+        cradle.add(makeNameLabel('राम जन्म पालना', '#fde047'));
+
+        // Gurukul Archery Targets
+        var archeryTargets = [];
+        for (var ti = 0; ti < 3; ti++) {
+          archeryTargets.push({ mesh: addMesh(ayodhya, new THREE.TorusGeometry(1.2, 0.2, 8, 18), glowGoldMat, -22 + ti * 8, 3.0, -24), hit: false });
+        }
+
+        // ---- SCULPTED ANATOMICAL CHARACTER BUILDER ----
+        var animatedRigs = [];
+        function createCharacter(opts) {
+          opts = opts || {};
+          var root = new THREE.Group(), body = new THREE.Group(); root.add(body); root.rotation.y = Math.PI;
+          var skinMat = new THREE.MeshPhysicalMaterial({ color: opts.skin || 0x9b6440, roughness: 0.48, clearcoat: 0.16 });
+          var clothMat = new THREE.MeshStandardMaterial({ color: opts.cloth || 0xc45a1c, roughness: 0.78 });
+          var trimMat = new THREE.MeshStandardMaterial({ color: opts.trim || 0xd6a23a, metalness: 0.62, roughness: 0.32 });
+          var hairMat = new THREE.MeshStandardMaterial({ color: 0x1c1410, roughness: 0.82 });
+          var whiteMat = new THREE.MeshStandardMaterial({ color: 0xfff4df, roughness: 0.32 });
+          var irisMat = new THREE.MeshStandardMaterial({ color: opts.eyeColor || 0x24150f, roughness: 0.25 });
+          var torso = new THREE.Group(); torso.position.set(0, 2.22, 0); body.add(torso);
+          var chest = addMesh(torso, new THREE.SphereGeometry(0.53, 18, 14), opts.armor ? darkStoneMat : skinMat, 0, 0, 0);
+          chest.scale.set(1.12, 1.0, 0.76);
+          addMesh(torso, new THREE.CylinderGeometry(0.17, 0.20, 0.34, 12), skinMat, 0, 0.61, 0);
+          var tunic = addMesh(torso, new THREE.SphereGeometry(0.555, 18, 14), clothMat, 0, -0.02, 0);
+          tunic.scale.set(1.14, 0.73, 0.79);
+          addMesh(torso, new THREE.TorusGeometry(0.43, 0.045, 8, 28), trimMat, 0, -0.36, 0).rotation.x = Math.PI / 2;
+          addMesh(body, new THREE.CylinderGeometry(0.39, opts.saree ? 0.72 : 0.57, opts.saree ? 1.35 : 1.0, 16), clothMat, 0, 1.02, 0);
+          var sash = addMesh(torso, new THREE.BoxGeometry(0.16, 1.18, 0.92), trimMat, -0.18, -0.02, 0.02);
+          sash.rotation.z = -0.42;
+          addMesh(body, new THREE.TorusGeometry(0.43, 0.055, 8, 28), trimMat, 0, 1.48, 0).rotation.x = Math.PI / 2;
+
+          var head = new THREE.Group(); head.position.set(0, 0.91, 0); torso.add(head);
+          var eyelids = [];
+          if (opts.tenHeads) {
+            for (var h = 0; h < 10; h++) {
+              var hx = (h - 4.5) * 0.34;
+              addMesh(head, new THREE.SphereGeometry(0.235, 12, 10), skinMat, hx, 0, 0);
+              addMesh(head, new THREE.SphereGeometry(0.24, 10, 8), hairMat, hx, 0.10, -0.04);
+              addMesh(head, new THREE.ConeGeometry(0.15, 0.34, 8), trimMat, hx, 0.31, 0);
+            }
+          } else {
+            var skull = addMesh(head, new THREE.SphereGeometry(0.35, 20, 16), skinMat, 0, 0, 0);
+            skull.scale.set(0.92, 1.08, 0.94);
+            addMesh(head, new THREE.SphereGeometry(0.355, 16, 12), hairMat, 0, 0.105, -0.055).scale.set(1.0, 0.70, 0.94);
+            [-1, 1].forEach(function (side) {
+              addMesh(head, new THREE.SphereGeometry(0.085, 10, 8), skinMat, side * 0.335, -0.015, 0);
+              addMesh(head, new THREE.SphereGeometry(0.064, 12, 8), whiteMat, side * 0.125, 0.055, 0.292);
+              addMesh(head, new THREE.SphereGeometry(0.031, 10, 8), irisMat, side * 0.125, 0.055, 0.345);
+              var brow = addMesh(head, new THREE.CylinderGeometry(0.025, 0.025, 0.13, 7), hairMat, side * 0.125, 0.145, 0.30);
+              brow.rotation.z = side * -0.12;
+              var lid = addMesh(head, new THREE.SphereGeometry(0.068, 10, 8), skinMat, side * 0.125, 0.09, 0.30);
+              lid.scale.set(1.05, 0.12, 0.7); eyelids.push(lid);
+            });
+            addMesh(head, new THREE.SphereGeometry(0.055, 10, 8), skinMat, 0, -0.045, 0.325).scale.set(0.72, 1.0, 0.8);
+            addMesh(head, new THREE.BoxGeometry(0.035, 0.17, 0.025), new THREE.MeshBasicMaterial({ color: opts.tilakColor || 0xc62828 }), 0, 0.19, 0.337);
+            addMesh(head, new THREE.SphereGeometry(0.038, 8, 6), trimMat, 0, 0.40, 0.02);
+            if (opts.crown) {
+              addMesh(head, new THREE.CylinderGeometry(0.25, 0.34, 0.18, 12), trimMat, 0, 0.36, 0);
+              addMesh(head, new THREE.ConeGeometry(0.28, 0.58, 10), trimMat, 0, 0.70, 0);
+              addMesh(head, new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe7a3 }), 0, 1.02, 0);
+            } else {
+              addMesh(head, new THREE.SphereGeometry(0.17, 12, 10), hairMat, 0, 0.30, -0.12);
+            }
+          }
+          addMesh(torso, new THREE.TorusGeometry(0.20, 0.035, 8, 20), trimMat, 0, 0.48, 0).rotation.x = Math.PI / 2;
+          var lArm = new THREE.Group(); lArm.position.set(-0.60, 0.27, 0); torso.add(lArm);
+          var rArm = new THREE.Group(); rArm.position.set(0.60, 0.27, 0); torso.add(rArm);
+          [lArm, rArm].forEach(function (arm) {
+            addMesh(arm, new THREE.SphereGeometry(0.17, 12, 10), skinMat, 0, -0.10, 0);
+            addMesh(arm, new THREE.CylinderGeometry(0.105, 0.085, 0.56, 12), skinMat, 0, -0.43, 0);
+            addMesh(arm, new THREE.SphereGeometry(0.105, 10, 8), skinMat, 0, -0.76, 0.02);
+            addMesh(arm, new THREE.TorusGeometry(0.12, 0.027, 6, 16), trimMat, 0, -0.14, 0).rotation.x = Math.PI / 2;
+          });
+          var lLeg = new THREE.Group(); lLeg.position.set(-0.24, 1.36, 0); body.add(lLeg);
+          var rLeg = new THREE.Group(); rLeg.position.set(0.24, 1.36, 0); body.add(rLeg);
+          [lLeg, rLeg].forEach(function (leg) {
+            addMesh(leg, new THREE.CylinderGeometry(0.16, 0.105, 0.72, 12), skinMat, 0, -0.34, 0);
+            addMesh(leg, new THREE.SphereGeometry(0.14, 12, 10), skinMat, 0, -0.72, 0.06);
+            addMesh(leg, new THREE.BoxGeometry(0.23, 0.13, 0.38), opts.saree ? clothMat : skinMat, 0, -0.78, 0.12);
+          });
+          if (opts.gada) {
+            addMesh(rArm, new THREE.CylinderGeometry(0.045, 0.055, 0.95, 10), trimMat, 0.02, -1.12, 0.12);
+            addMesh(rArm, new THREE.SphereGeometry(0.24, 14, 12), trimMat, 0.02, -1.62, 0.12);
+            addMesh(rArm, new THREE.TorusGeometry(0.19, 0.035, 7, 16), goldMat, 0.02, -1.62, 0.12);
+          }
+          if (opts.bow) {
+            var bow = addMesh(lArm, new THREE.TorusGeometry(0.78, 0.045, 8, 24, Math.PI), trimMat, 0.08, -0.36, 0.22);
+            bow.rotation.y = Math.PI / 2;
+            var str = addMesh(lArm, new THREE.CylinderGeometry(0.012, 0.012, 1.55, 5), whiteMat, 0.08, -0.36, 0.22);
+            str.rotation.z = Math.PI / 2;
+          }
+          var rig = { root: root, body: body, torso: torso, head: head, lArm: lArm, rArm: rArm, lLeg: lLeg, rLeg: rLeg, eyelids: eyelids, blinkOffset: Math.random() * 5 };
+          animatedRigs.push(rig);
+          return rig;
+        }
+
+        // ---- ZONE 2: MITHILA EAST (X=+165, Z=+330) & RUNNING DOOT ----
+        var mithila = new THREE.Group(); mithila.position.set(165, 0, 330); scene.add(mithila);
+        addMesh(mithila, new THREE.BoxGeometry(34, 0.8, 34), sandstoneMat, 0, 0.3, 0);
+        addMesh(mithila, new THREE.ConeGeometry(22, 6, 4), carpetMat, 0, 14, 0).rotation.y = Math.PI / 4;
+        var dhanushBroken = false;
+        var dhanushGroup = new THREE.Group(); dhanushGroup.position.set(0, 3.2, 0); mithila.add(dhanushGroup);
+        var dhanushLeft = addMesh(dhanushGroup, new THREE.TorusGeometry(2.6, 0.2, 8, 22, Math.PI * 0.55), shivGlowMat, 0, 0, 0); dhanushLeft.rotation.z = Math.PI * 0.45;
+        var dhanushRight = addMesh(dhanushGroup, new THREE.TorusGeometry(2.6, 0.2, 8, 22, Math.PI * 0.55), shivGlowMat, 0, 0, 0); dhanushRight.rotation.z = -Math.PI * 0.05;
+        dhanushGroup.add(makeNameLabel('SHIVA DHANUSH [E]', '#7dd3fc'));
+
+        var parashuramRig = createCharacter({ skin: 0xb9825b, cloth: 0x9b3b1d, crown: true, gada: true, tilakColor: 0xffd166 });
+        parashuramRig.root.position.set(182, 0, 330); parashuramRig.root.visible = false; parashuramRig.root.add(makeNameLabel('BHAGWAN PARASHURAM', '#fbbf24')); scene.add(parashuramRig.root);
+        var parashuramMet = false;
+
+        var mithilaDootRig = createCharacter({ skin: 0xc88d60, cloth: 0x0ea5e9, tilakColor: 0xfde047 });
+        mithilaDootRig.root.position.set(155, 0, 330); mithilaDootRig.root.visible = false;
+        var dootScroll = addMesh(mithilaDootRig.rArm, new THREE.CylinderGeometry(0.11, 0.11, 0.72, 8), glowGoldMat, 0, -0.5, 0.22);
+        dootScroll.rotation.z = Math.PI / 2;
+        mithilaDootRig.root.add(makeNameLabel('मिथिला दूत (दूत पत्र)', '#7dd3fc'));
+        scene.add(mithilaDootRig.root);
+        var dootActive = false, dootArrived = false;
+
+        var mandap = new THREE.Group(); mandap.position.set(165, 0, 355); scene.add(mandap);
+        addMesh(mandap, new THREE.BoxGeometry(30, 0.8, 30), sandstoneMat, 0, 0.3, 0);
+        var mandapGold = new THREE.MeshStandardMaterial({ color: 0xd6a23a, metalness: 0.68, roughness: 0.3 });
+        [[-11, -11], [11, -11], [-11, 11], [11, 11]].forEach(function (q) {
+          addMesh(mandap, new THREE.CylinderGeometry(0.48, 0.62, 10.5, 12), mandapGold, q[0], 5.55, q[1]);
+          addMesh(mandap, new THREE.TorusGeometry(0.7, 0.12, 8, 18), carpetMat, q[0], 10.6, q[1]).rotation.x = Math.PI / 2;
+        });
+        addMesh(mandap, new THREE.BoxGeometry(26, 0.7, 26), mandapGold, 0, 11.0, 0);
+        addMesh(mandap, new THREE.ConeGeometry(17, 5.5, 4), carpetMat, 0, 14.0, 0).rotation.y = Math.PI / 4;
+        addMesh(mandap, new THREE.BoxGeometry(5, 0.9, 5), mandapGold, 0, 1.0, 0);
+        addMesh(mandap, new THREE.BoxGeometry(3.1, 0.55, 3.1), new THREE.MeshStandardMaterial({ color: 0x6b3b20 }), 0, 1.65, 0);
+        var havanFire = addMesh(mandap, new THREE.SphereGeometry(0.65, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff8a00 }), 0, 2.15, 0); havanFire.scale.y = 1.8;
+        var havanGlow = new THREE.PointLight(0xff8a24, 2.2, 24); havanGlow.position.set(0, 2.5, 0); mandap.add(havanGlow);
+        for (var gar = 0; gar < 4; gar++) {
+          var garland = addMesh(mandap, new THREE.TorusGeometry(8.5, 0.12, 6, 48), new THREE.MeshBasicMaterial({ color: gar % 2 ? 0xfbbf24 : 0xf472b6 }), 0, 8.2 + gar * 0.45, 0);
+          garland.rotation.x = Math.PI / 2;
+        }
+        addDiya(mandap, -9, 0.7, -9); addDiya(mandap, 9, 0.7, -9); addDiya(mandap, -9, 0.7, 9); addDiya(mandap, 9, 0.7, 9);
+        mandap.add(makeNameLabel('VIVAH MANDAP [E]', '#f472b6'));
+
+        // ---- ZONE 4: SARAYU/GANGA GHAT & KEVAT BOAT ----
+        var kevatBoat = new THREE.Group(); kevatBoat.position.set(14, 0.2, 260); scene.add(kevatBoat);
+        addMesh(kevatBoat, new THREE.BoxGeometry(4.5, 0.6, 9), barkMat, 0, 0.2, 0);
+        kevatBoat.add(makeNameLabel('KEVAT BOAT [E]', '#38bdf8'));
+
+        // ---- ZONE 5: PANCHVATI & KISHKINDHA ----
+        var marich = new THREE.Group(); marich.position.set(18, 0, 165); scene.add(marich);
+        addMesh(marich, new THREE.CylinderGeometry(0.42, 0.36, 1.8, 8), glowGoldMat, 0, 1.4, 0).rotation.x = Math.PI / 2;
+        addMesh(marich, new THREE.SphereGeometry(0.38, 8, 8), glowGoldMat, 0, 2.0, 0.95);
+        marich.add(makeNameLabel('MARICH (GOLDEN DEER)', '#fef08a'));
+
+        var jatayu = new THREE.Group(); jatayu.position.set(-14, 0.4, 152); scene.add(jatayu);
+        addMesh(jatayu, new THREE.SphereGeometry(1.1, 10, 8), barkMat, 0, 1.0, 0);
+        var jatayuWingL = addMesh(jatayu, new THREE.BoxGeometry(2.7, 0.22, 1.05), darkStoneMat, -2.15, 1.15, -0.2); jatayuWingL.rotation.z = 0.08;
+        var jatayuWingR = addMesh(jatayu, new THREE.BoxGeometry(2.7, 0.22, 1.05), darkStoneMat, 2.15, 1.15, -0.2); jatayuWingR.rotation.z = -0.08;
+        addMesh(jatayu, new THREE.ConeGeometry(0.28, 0.72, 5), glowGoldMat, 0, 1.4, 1.15).rotation.x = Math.PI / 2;
+        jatayu.add(makeNameLabel('JATAYU [E]', '#fcd34d'));
+
+        var baliTree = new THREE.Group(); baliTree.position.set(16, 0, 26); scene.add(baliTree);
+        addMesh(baliTree, new THREE.CylinderGeometry(1.1, 1.5, 11, 8), barkMat, 0, 5.5, 0);
+        addMesh(baliTree, new THREE.SphereGeometry(4.8, 10, 8), new THREE.MeshStandardMaterial({ color: 0x1f4d2e }), 0, 11.5, 0);
+        var ambushRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 3.1, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+        ambushRing.rotation.x = -Math.PI / 2; ambushRing.position.set(16, 0.28, 30.5); scene.add(ambushRing);
+        var ambushLabel = makeNameLabel('HIDE & SHOOT BALI [E/ATK]', '#38bdf8'); ambushLabel.position.set(16, 5.2, 30.5); scene.add(ambushLabel);
+
+        // ---- ZONE 6: RAM SETU ("राम" STONES) ----
+        function makeRamStoneTexture() {
+          var c = document.createElement('canvas'); c.width = 256; c.height = 128;
+          var x = c.getContext('2d'); x.fillStyle = '#3b3532'; x.fillRect(0, 0, 256, 128);
+          x.strokeStyle = '#fb923c'; x.lineWidth = 4; x.strokeRect(8, 8, 240, 112);
+          x.fillStyle = '#facc15'; x.font = 'bold 58px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+          x.fillText('राम', 128, 56);
+          x.fillStyle = '#fdba74'; x.font = 'bold 20px sans-serif'; x.fillText('RAM', 128, 98);
+          return new THREE.CanvasTexture(c);
+        }
+        var ramStoneMat = new THREE.MeshStandardMaterial({ map: makeRamStoneTexture(), roughness: 0.82, emissive: 0x7c2d12, emissiveIntensity: 0.25 });
+        var setuStones = [], setuTotal = 18, setuBuilt = 0, setuStartZ = -120, setuStepZ = -11.2;
+        function buildNextSetuStone() {
+          if (setuBuilt >= setuTotal) return;
+          var sz = setuStartZ + setuBuilt * setuStepZ;
+          var stone = addMesh(scene, new THREE.BoxGeometry(11.5, 1.8, 10.6), ramStoneMat, 0, -0.1, sz);
+          setuStones.push({ mesh: stone, baseY: 0.45, phase: Math.random() * Math.PI * 2 });
+          setuBuilt++; playStoneSplash();
+          speakHindi('राम सेतु निर्माण', 'राम नाम का पत्थर समुद्र में तैरा! (' + setuBuilt + '/' + setuTotal + ')', 1.8);
+          if (setuBuilt >= setuTotal) { playShankh(); speakHindi('राम सेतु पूर्ण', 'जय श्री राम! राम सेतु पूर्ण हुआ। अब स्वर्ण लंका की ओर बढ़ें!', 4.2); }
+        }
+
+        // ---- ZONE 7: LANKA PALACE & LANKA DAHAN ----
+        var lankaPalace = new THREE.Group(); lankaPalace.position.set(0, 0, -395); scene.add(lankaPalace);
+        addMesh(lankaPalace, new THREE.BoxGeometry(110, 0.8, 95), goldMat, 0, 0.3, 0);
+        addMesh(lankaPalace, new THREE.BoxGeometry(5, 18, 86), goldMat, -52, 9, 0);
+        addMesh(lankaPalace, new THREE.BoxGeometry(5, 18, 86), goldMat, 52, 9, 0);
+        addMesh(lankaPalace, new THREE.SphereGeometry(12, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), glowGoldMat, 0, 18, -28);
+        var lankaDahanFires = [], lankaDahanActive = false;
+        [[-40, 18, 16], [40, 18, 16], [-24, 20, -28], [24, 20, -28], [0, 26, -24]].forEach(function (fp) {
+          var fl = addMesh(lankaPalace, new THREE.ConeGeometry(3.2, 9, 7), new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 }), fp[0], fp[1], fp[2]);
+          fl.visible = false; lankaDahanFires.push(fl);
+        });
+        addDiya(lankaPalace, -12, 0.8, 30); addDiya(lankaPalace, 12, 0.8, 30);
+
+        // ---- ZONE 8: YUDDH BHUMI ARENA ----
+        var arena = new THREE.Group(); arena.position.set(0, 0, -480); scene.add(arena);
+        addMesh(arena, new THREE.CircleGeometry(60, 48), lankaGroundMat, 0, 0.1, 0).rotation.x = -Math.PI / 2;
+        addMesh(arena, new THREE.TorusGeometry(60, 2.2, 8, 48), darkStoneMat, 0, 2.0, 0).rotation.x = Math.PI / 2;
+
+        // ---- CHECKPOINT BEACON ----
+        var beaconGroup = new THREE.Group();
+        var beaconRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.6, 28), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+        beaconRing.rotation.x = -Math.PI / 2; beaconRing.position.y = 0.25; beaconGroup.add(beaconRing);
+        var beaconBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.2, 42, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.16 }));
+        beaconBeam.position.y = 21; beaconGroup.add(beaconBeam);
+        scene.add(beaconGroup);
+
+        // ---- LOD TREES ----
+        var lodTrees = [];
+        for (var tr = 0; tr < 140; tr++) {
+          var tx = (Math.random() - 0.5) * 320, tz = Math.random() * 880 - 380;
+          if ((tz < -105 && tz > -335) || (tz > 244 && tz < 276) || Math.hypot(tx, tz - 460) < 48 || Math.hypot(tx - 165, tz - 340) < 45 || Math.abs(tx) < 16) continue;
+          var tg = new THREE.Group(); tg.position.set(tx, 0, tz);
+          addMesh(tg, new THREE.CylinderGeometry(0.32, 0.52, 5.0, 6), barkMat, 0, 2.5, 0);
+          var leafCol = (tz > 140 && tz < 235) ? 0xf2a8bc : 0x2d5a34;
+          addMesh(tg, new THREE.SphereGeometry(2.3, 8, 7), new THREE.MeshStandardMaterial({ color: leafCol }), 0, 5.2, 0);
+          scene.add(tg); lodTrees.push(tg);
+        }
+
+        // ---- FLOWER PETALS ----
+        var petals = [], petalColors = [0xf472b6, 0xfbbf24, 0xfb7185, 0xfef08a];
+        function spawnPetalShower(pos, count) {
+          for (var i = 0; i < (count || 28); i++) {
+            var m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.28), new THREE.MeshBasicMaterial({ color: petalColors[i % petalColors.length], side: THREE.DoubleSide }));
+            m.position.set(pos.x + (Math.random() - 0.5) * 22, pos.y + 4 + Math.random() * 12, pos.z + (Math.random() - 0.5) * 22);
+            scene.add(m);
+            petals.push({ mesh: m, vy: -(1.6 + Math.random() * 2), life: 4 });
+          }
+        }
+
+        // ---- VEHICLES: ASHWA, RATH & PUSHPAKA VIMANA ----
+        var ashwa = new THREE.Group(); ashwa.position.set(-10, 0, 470); scene.add(ashwa);
+        var horseCoat = new THREE.MeshStandardMaterial({ color: 0xf1e8d7, roughness: 0.88 });
+        var horseDark = new THREE.MeshStandardMaterial({ color: 0x4a2a1b, roughness: 0.9 });
+        addMesh(ashwa, new THREE.SphereGeometry(0.72, 14, 12), horseCoat, 0, 1.55, 0).scale.set(0.9, 0.82, 1.55);
+        addMesh(ashwa, new THREE.CylinderGeometry(0.28, 0.42, 1.35, 12), horseCoat, 0, 2.18, 0.92).rotation.x = -0.38;
+        addMesh(ashwa, new THREE.SphereGeometry(0.38, 12, 10), horseCoat, 0, 2.78, 1.43).scale.set(0.78, 0.82, 1.08);
+        addMesh(ashwa, new THREE.SphereGeometry(0.18, 10, 8), horseDark, 0, 2.92, 1.75);
+        for (var ear = 0; ear < 2; ear++) { addMesh(ashwa, new THREE.ConeGeometry(0.12, 0.48, 7), horseCoat, ear ? 0.2 : -0.2, 3.12, 1.36).rotation.z = ear ? 0.16 : -0.16; }
+        for (var leg = 0; leg < 4; leg++) {
+          var lx = (leg % 2 ? 0.42 : -0.42), lz = leg < 2 ? 0.82 : -0.82;
+          addMesh(ashwa, new THREE.CylinderGeometry(0.11, 0.085, 1.05, 8), horseCoat, lx, 0.75, lz);
+          addMesh(ashwa, new THREE.SphereGeometry(0.12, 8, 6), horseDark, lx, 0.22, lz + 0.06);
+        }
+        addMesh(ashwa, new THREE.ConeGeometry(0.13, 1.0, 7), horseDark, 0, 1.45, -1.35).rotation.x = -0.45;
+        addMesh(ashwa, new THREE.BoxGeometry(1.0, 0.16, 1.35), carpetMat, 0, 2.13, 0.05);
+        ashwa.add(makeNameLabel('ROYAL ASHWA [V]', '#ffffff'));
+
+        var rath = new THREE.Group(); rath.position.set(14, 0, 470); scene.add(rath);
+        addMesh(rath, new THREE.BoxGeometry(3.2, 0.55, 4.2), goldMat, 0, 1.2, 0);
+        addMesh(rath, new THREE.ConeGeometry(2.6, 2.2, 4), carpetMat, 0, 3.8, -0.3).rotation.y = Math.PI / 4;
+        var wheelL = addMesh(rath, new THREE.CylinderGeometry(1.1, 1.1, 0.28, 12), goldMat, -1.8, 1.1, -0.2); wheelL.rotation.z = Math.PI / 2;
+        var wheelR = addMesh(rath, new THREE.CylinderGeometry(1.1, 1.1, 0.28, 12), goldMat, 1.8, 1.1, -0.2); wheelR.rotation.z = Math.PI / 2;
+        addMesh(rath, new THREE.BoxGeometry(0.9, 1.0, 2.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc }), -0.9, 1.2, 3.4);
+        addMesh(rath, new THREE.BoxGeometry(0.9, 1.0, 2.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc }), 0.9, 1.2, 3.4);
+        rath.add(makeNameLabel('ROYAL RATH [V]', '#facc15'));
+
+        var pushpaka = new THREE.Group(); pushpaka.position.set(14, 14, 160); scene.add(pushpaka);
+        addMesh(pushpaka, new THREE.BoxGeometry(6.8, 1.2, 9.6), glowGoldMat, 0, 0, 0);
+        addMesh(pushpaka, new THREE.ConeGeometry(3.0, 2.2, 8), carpetMat, 0, 2.4, -0.8);
+        pushpaka.add(makeNameLabel('PUSHPAKA VIMANA', '#38bdf8'));
+        var haranRavanaRig = createCharacter({ skin: 0x4f282c, cloth: 0x6b1118, armor: true, tenHeads: true, gada: true });
+        haranRavanaRig.root.position.set(0, 0, 0); haranRavanaRig.root.scale.setScalar(0.82); pushpaka.add(haranRavanaRig.root);
+
+        // ---- PARTY & NPCS ----
+        var ramaRig = createCharacter({ skin: 0x8ea4cc, cloth: 0xe2a43b, bow: true });
+        ramaRig.root.position.set(0, 0, 444); ramaRig.root.add(makeNameLabel('LORD RAMA', '#7dd3fc')); scene.add(ramaRig.root);
+        var lakshmanaRig = createCharacter({ skin: 0xe0b38d, cloth: 0xd99638, bow: true });
+        lakshmanaRig.root.position.set(4.5, 0, 448); lakshmanaRig.root.add(makeNameLabel('LAKSHMANA', '#fde047')); scene.add(lakshmanaRig.root);
+        var hanumanRig = createCharacter({ skin: 0x8d939e, cloth: 0x8e1f27, gada: true });
+        hanumanRig.root.position.set(-4.5, 0, 448); hanumanRig.root.add(makeNameLabel('HANUMAN JI', '#fb923c')); scene.add(hanumanRig.root); hanumanRig.root.visible = false;
+        var hanumanIntroduced = false;
+
+        var party = [
+          { id: 'rama', label: 'LORD RAMA', rig: ramaRig, role: 'ranged_gold', cd: 0 },
+          { id: 'lakshmana', label: 'LAKSHMANA', rig: lakshmanaRig, role: 'ranged_silver', cd: 0 },
+          { id: 'hanuman', label: 'HANUMAN JI', rig: hanumanRig, role: 'melee', cd: 0 }
+        ];
+        var activeIdx = 0;
+
+        var sita = createCharacter({ skin: 0xf0c9a8, cloth: 0xa81e28, saree: true, crown: true });
+        sita.root.position.set(0, 0.5, 468); sita.root.add(makeNameLabel('MATA SITA', '#f472b6')); scene.add(sita.root); sita.root.visible = false;
+        [0, 1, 2].forEach(function (idx) {
+          var dr = createCharacter({ skin: 0xf3d0b5, cloth: [0xdb2777, 0x7c3aed, 0x0d9488][idx], saree: true, crown: true });
+          dr.root.position.set(-10 + idx * 10, 0.5, 470);
+          dr.root.add(makeNameLabel(['URMILA', 'MANDAVI', 'SHRUTAKIRTI'][idx], '#f9a8d4'));
+          scene.add(dr.root);
+        });
+
+        var npcs = [];
+        function addNPC(name, x, z, opts, line) {
+          var r = createCharacter(opts); r.root.position.set(x, 0, z); r.root.add(makeNameLabel(name, '#fde68a')); scene.add(r.root);
+          var record = { name: name, rig: r, line: line }; npcs.push(record); return record;
+        }
+        var dasharathaNpc = addNPC('KING DASHARATHA', 0, 476, { skin: 0xc99c7c, cloth: 0xd97706, crown: true }, 'पुत्र राम, तुम सूर्यवंश के गौरव हो। हे राम! वनवास का वियोग असहनीय है...');
+        addNPC('QUEEN KAUSHALYA', -7, 474, { skin: 0xe8c3a2, cloth: 0xb91c1c, saree: true, crown: true }, 'मेरा आशीर्वाद सदा तुम्हारे साथ है बेटा राम।');
+        addNPC('QUEEN KAIKEYI', 7, 474, { skin: 0xe5be9a, cloth: 0x7e22ce, saree: true, crown: true }, 'मेरे दो वचनों के अनुसार भरत को राज और राम को 14 वर्ष का वनवास।');
+        addNPC('QUEEN SUMITRA', -14, 468, { skin: 0xe6c09e, cloth: 0x0f766e, saree: true, crown: true }, 'लक्ष्मण, सदा बड़े भाई राम की सेवा करना।');
+        addNPC('BHARATA', -5, 462, { skin: 0xd8a884, cloth: 0xeab308 }, 'भैया राम! आपकी चरण-पादुका ही मेरी शक्ति है। मैं अयोध्या की रक्षा करूँगा।');
+        addNPC('SHATRUGHNA', 5, 462, { skin: 0xdcb08c, cloth: 0xf97316 }, 'मैं भरत भैया के साथ अयोध्या महल में सेवा के लिए रुकूँगा।');
+        addNPC('GURU VASHISHTHA', -20, 440, { skin: 0xc99c7c, cloth: 0xea580c, crown: true }, 'धर्म और सत्य ही सबसे बड़ा शस्त्र है। तीरंदाजी का अभ्यास करें!');
+        addNPC('SHABARI', -22, 100, { skin: 0x9b6440, cloth: 0x7c2d12, saree: true }, 'प्रभु राम! मैंने प्रेम से आपके लिए मीठे बेर संजोए हैं।');
+        var sugreevNpc = addNPC('SUGREEV', -12, 26, { skin: 0x8d4f2e, cloth: 0x9e2518, crown: true, gada: true }, 'हे श्री राम! बाली का वध करें, मेरी वानर सेना तैयार है!');
+        sugreevNpc.rig.root.visible = false;
+        var sugreevIntroduced = false;
+        addNPC('VIBHISHANA', -12, -355, { skin: 0x9c7253, cloth: 0xd9cab0, crown: true }, 'प्रभु राम! रावण की नाभि में अमृत है, उसका वध केवल आपके ब्रह्मास्त्र (ASTRA/T) से ही होगा!');
+
+        var baliRig = createCharacter({ skin: 0x5c3422, cloth: 0x7f1d1d, crown: true, gada: true });
+        baliRig.root.position.set(-6, 0, 26); baliRig.root.scale.setScalar(1.22);
+        baliRig.root.add(makeNameLabel('BALI', '#f87171')); scene.add(baliRig.root);
+        var baliAlive = true;
+
+        // ---- 14 VANAR SENA vs 16 RAKSHASA SENA + BOSSES ----
+        var vanarSena = [], senaActive = false;
+        for (var vi = 0; vi < 14; vi++) {
+          var vr = createCharacter({ skin: 0x8d5836, cloth: 0xb45309, gada: true });
+          vr.root.position.set((vi % 7 - 3) * 5.0, 0, 38 + Math.floor(vi / 7) * 7);
+          scene.add(vr.root);
+          vanarSena.push({ rig: vr, alive: true, hp: 100, atk: 12, speed: 6.8, cd: 0 });
+        }
+        var enemies = [];
+        for (var rs = 0; rs < 16; rs++) {
+          var er = createCharacter({ skin: 0x3b2226, cloth: 0x4a161c, armor: true, gada: true });
+          er.root.position.set((rs % 8 - 3.5) * 7.2, 0, -450 - Math.floor(rs / 8) * 14);
+          scene.add(er.root);
+          enemies.push({ name: 'RAKSHASA', rig: er, alive: true, hp: 100, maxHp: 100, atk: 12, speed: 6.5, isArmy: true, isBoss: false, isFinal: false, cd: 0 });
+        }
+        var kumbhaRig = createCharacter({ skin: 0x3b1f1f, cloth: 0x7c2d12, armor: true, gada: true });
+        kumbhaRig.root.position.set(-22, 0, -472); kumbhaRig.root.scale.setScalar(2.35);
+        kumbhaRig.root.add(makeNameLabel('KUMBHAKARNA', '#fb923c')); scene.add(kumbhaRig.root);
+        enemies.push({ name: 'KUMBHAKARNA', rig: kumbhaRig, alive: true, hp: 380, maxHp: 380, atk: 16, speed: 5.5, isArmy: false, isBoss: true, isFinal: false, cd: 0 });
+
+        var meghnadRig = createCharacter({ skin: 0x4c1d95, cloth: 0x312e81, crown: true, bow: true });
+        meghnadRig.root.position.set(22, 10, -476); meghnadRig.root.scale.setScalar(1.35);
+        meghnadRig.root.add(makeNameLabel('MEGHNAD', '#c084fc')); scene.add(meghnadRig.root);
+        enemies.push({ name: 'MEGHNAD', rig: meghnadRig, alive: true, hp: 300, maxHp: 300, atk: 14, speed: 7.4, isArmy: false, isBoss: true, isFinal: false, isFlying: true, cd: 0 });
+
+        var ravanaRig = createCharacter({ skin: 0x4f282c, cloth: 0x6b1118, armor: true, tenHeads: true, gada: true });
+        ravanaRig.root.position.set(0, 0, -500); ravanaRig.root.scale.setScalar(2.05);
+        var navelGlow = addMesh(ravanaRig.torso, new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }), 0, -0.35, 0.36);
+        ravanaRig.root.add(makeNameLabel('DASHANAN RAVANA', '#fca5a5')); scene.add(ravanaRig.root);
+        enemies.push({ name: 'DASHANAN RAVANA', rig: ravanaRig, alive: true, hp: 850, maxHp: 850, atk: 18, speed: 7.2, isArmy: false, isBoss: true, isFinal: true, cd: 0 });
+
+        // ---- UPGRADE 3: DWAPAR YUG PORTAL & GOKUL DHAM (KRISHNA LEELA) ----
+        var dwaparPortal = new THREE.Group(); dwaparPortal.position.set(24, 3.6, 450); dwaparPortal.visible = false; scene.add(dwaparPortal);
+        addMesh(dwaparPortal, new THREE.TorusGeometry(3.4, 0.38, 12, 32), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0, 0, 0);
+        addMesh(dwaparPortal, new THREE.TorusGeometry(2.6, 0.18, 10, 28), glowGoldMat, 0, 0, 0);
+        dwaparPortal.add(makeNameLabel('DWAPAR YUG: GOKUL [E]', '#38bdf8'));
+
+        var tretaReturnPortal = new THREE.Group(); tretaReturnPortal.position.set(438, 3.4, 492); scene.add(tretaReturnPortal);
+        addMesh(tretaReturnPortal, new THREE.TorusGeometry(3.0, 0.34, 12, 32), glowGoldMat, 0, 0, 0);
+        tretaReturnPortal.add(makeNameLabel('RETURN TO AYODHYA [E]', '#fde047'));
+
+        addMesh(scene, new THREE.PlaneGeometry(240, 280), grassMat, 420, 0, 410).rotation.x = -Math.PI / 2;
+        addMesh(scene, new THREE.PlaneGeometry(220, 26), waterMat, 420, -0.25, 405).rotation.x = -Math.PI / 2;
+        addMesh(scene, new THREE.BoxGeometry(26, 10, 18), sandstoneMat, 420, 5, 504);
+        addMesh(scene, new THREE.ConeGeometry(8, 14, 10), darkStoneMat, 420, 7, 345);
+        var govardhanTop = addMesh(scene, new THREE.ConeGeometry(9.5, 6.5, 12), new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 }), 420, 15.5, 345);
+        var dahiHandi = addMesh(scene, new THREE.SphereGeometry(0.95, 12, 10), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.7 }), 432, 4.6, 474);
+        dahiHandi.add(makeNameLabel('DAHI HANDI [E]', '#fde047'));
+
+        var raasMandala = new THREE.Mesh(new THREE.RingGeometry(4.2, 8.6, 40), new THREE.MeshBasicMaterial({ color: 0xffd15c, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+        raasMandala.rotation.x = -Math.PI / 2; raasMandala.position.set(420, 0.22, 456); scene.add(raasMandala);
+
+        var krishnaRig = createCharacter({ skin: 0x0ea5e9, cloth: 0xfacc15, crown: true, tilakColor: 0xffffff });
+        krishnaRig.root.position.set(420, 0, 485); krishnaRig.root.visible = false;
+        addMesh(krishnaRig.head, new THREE.CylinderGeometry(0.02, 0.02, 0.56, 6), new THREE.MeshBasicMaterial({ color: 0x16a34a }), 0.14, 0.95, 0).rotation.z = -0.3;
+        addMesh(krishnaRig.head, new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), 0.24, 1.22, 0);
+        addMesh(krishnaRig.rArm, new THREE.CylinderGeometry(0.03, 0.03, 0.8, 6), glowGoldMat, 0.1, -0.25, 0.3).rotation.z = Math.PI / 2;
+        krishnaRig.root.add(makeNameLabel('SHRI KRISHNA', '#38bdf8'));
+        scene.add(krishnaRig.root);
+
+        var balaramaRig = createCharacter({ skin: 0xf5d6ba, cloth: 0x2563eb, crown: true, gada: true });
+        balaramaRig.root.position.set(424, 0, 485); balaramaRig.root.visible = false;
+        addMesh(balaramaRig.lArm, new THREE.BoxGeometry(0.65, 0.14, 0.14), goldMat, 0, -1.0, 0.2);
+        balaramaRig.root.add(makeNameLabel('BALARAMA', '#93c5fd'));
+        scene.add(balaramaRig.root);
+        var balaramaCd = 0;
+
+        var radhaRig = createCharacter({ skin: 0xf3cfb3, cloth: 0xec4899, saree: true, crown: true });
+        radhaRig.root.position.set(416, 0, 485); radhaRig.root.visible = false;
+        radhaRig.root.add(makeNameLabel('RADHA RANI', '#f9a8d4'));
+        scene.add(radhaRig.root);
+
+        var nandaBabaRig = createCharacter({ skin: 0xc99c7c, cloth: 0xf8fafc });
+        nandaBabaRig.root.position.set(414, 0, 492); nandaBabaRig.root.add(makeNameLabel('NANDA BABA', '#fde68a')); scene.add(nandaBabaRig.root);
+        var yashodaRig = createCharacter({ skin: 0xe8c3a2, cloth: 0xf97316, saree: true });
+        yashodaRig.root.position.set(426, 0, 492); yashodaRig.root.add(makeNameLabel('YASHODA MAIYA', '#fdba74')); scene.add(yashodaRig.root);
+
+        var gopis = [];
+        for (var gi = 0; gi < 6; gi++) {
+          var gang = (gi / 6) * Math.PI * 2;
+          var gr = createCharacter({ skin: 0xeab992, cloth: gi % 2 ? 0xa855f7 : 0x14b8a6, saree: true });
+          gr.root.position.set(420 + Math.cos(gang) * 6.8, 0, 456 + Math.sin(gang) * 6.8);
+          scene.add(gr.root); gopis.push(gr);
+        }
+
+        var kansaAsuras = [];
+        for (var ka = 0; ka < 4; ka++) {
+          var kar = createCharacter({ skin: 0x3b2226, cloth: 0x581c87, armor: true, gada: true });
+          kar.root.position.set(408 + ka * 8, 0, 326); scene.add(kar.root);
+          kansaAsuras.push({ rig: kar, alive: true, hp: 90, cd: 0 });
+        }
+        var kansaRig = createCharacter({ skin: 0x451a1a, cloth: 0x991b1b, armor: true, crown: true, gada: true });
+        kansaRig.root.position.set(420, 0, 312); kansaRig.root.scale.setScalar(1.45);
+        kansaRig.root.add(makeNameLabel('MAMA KANSA [T]', '#fca5a5')); scene.add(kansaRig.root);
+        var kansaAlive = true, kansaHp = 320, kansaMaxHp = 320;
+        var inDwapar = false, raasleelaActive = false, govardhanLifted = false, dahiBroken = false;
+
+        // ---- PROJECTILES & GAME STATE ----
+        var projectiles = [];
+        function spawnProjectile(from, to, color, spd, dmg, isAstra, ownerIdx) {
+          var dir = new THREE.Vector3().subVectors(to, from).normalize();
+          var arrow = new THREE.Group();
+          if (inDwapar && isAstra) {
+            var chakra = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.14, 8, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+            arrow.add(chakra);
+          } else {
+            var shaftMat = new THREE.MeshStandardMaterial({ color: isAstra ? 0xfacc15 : 0x8b5a2b, metalness: 0.25, roughness: 0.5 });
+            var tipMat = new THREE.MeshStandardMaterial({ color: isAstra ? 0xf43f5e : 0xdbeafe, metalness: 0.85, roughness: 0.2 });
+            var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, isAstra ? 2.2 : 1.65, 7), shaftMat);
+            shaft.rotation.x = Math.PI / 2; shaft.position.z = -0.15; arrow.add(shaft);
+            var tip = new THREE.Mesh(new THREE.ConeGeometry(isAstra ? 0.2 : 0.13, isAstra ? 0.5 : 0.38, 7), tipMat);
+            tip.rotation.x = -Math.PI / 2; tip.position.z = -1.12; arrow.add(tip);
+          }
+          arrow.position.copy(from); arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir); scene.add(arrow);
+          projectiles.push({ mesh: arrow, vel: dir.multiplyScalar(spd), gravity: isAstra ? 0 : 7.8, life: 2.2, dmg: dmg, isAstra: !!isAstra, ownerIdx: ownerIdx });
+        }
+
+        var yaw = 0, pitch = 0.2, moveX = 0, moveY = 0, velX = 0, velZ = 0, velY = 0, energy = 100;
+        var grounded = true, coyoteTime = 0, jumpBuffer = 0, dodgeTimer = 0;
+        var PHYSICS = { gravity: 27, jump: 11.5, acceleration: 58, airAcceleration: 19, groundDrag: 10.5, airDrag: 1.8, terminalSpeed: 34 };
+        var ramaHp = 100, ramaMaxHp = 100, ramaDefeated = false, ravanaDefeated = false;
+        var isSprint = false, isFly = false, flyUp = false, flyDown = false, mountedVehicle = null;
+        var shadiDone = false, haranDone = false, jatayuSpoken = false, deepotsavActive = false;
+        var hugActive = false, hugTimer = 0, hanumanHugDone = false;
+        var haranFlightActive = false, haranFlightTime = 0, jatayuFlightActive = false, dasharathaDead = false;
+        var pushpakaReturnActive = false, pushpakaPilotActive = false, coronationDone = false;
+        var dayTime = 0.35, autoDayNight = true, keys = {}, viewMode = 0, camDist = 11.5;
+
+        // ---- CONTROLS ----
+        document.getElementById('btnSwitch').onclick = function () {
+          if (inDwapar) return;
+          var available = [0, 1];
+          if (hanumanIntroduced) available.push(2);
+          var at = available.indexOf(activeIdx);
+          activeIdx = available[(at + 1) % available.length];
+          document.getElementById('activeCharBadge').textContent = 'PLAYING: ' + party[activeIdx].label;
+          speakHindi(party[activeIdx].label, 'अब आप ' + party[activeIdx].label + ' के रूप में खेल रहे हैं।', 1.8);
+        };
+        document.getElementById('btnDayNight').onclick = function () {
+          dayTime = (dayTime + 0.25) % 1; autoDayNight = false;
+          this.innerHTML = 'TIME:<br>' + (dayTime < 0.2 ? 'DAWN' : dayTime < 0.5 ? 'DAY' : dayTime < 0.78 ? 'SUNSET' : 'NIGHT');
+        };
+        document.getElementById('btnSprint').onclick = function () { isSprint = !isSprint; this.classList.toggle('on', isSprint); };
+        document.getElementById('btnFly').onclick = function () {
+          if (ravanaDefeated && !inDwapar) {
+            pushpakaPilotActive = !pushpakaPilotActive;
+            isFly = pushpakaPilotActive;
+            if (pushpakaPilotActive) {
+              pushpaka.visible = true; haranRavanaRig.root.visible = false;
+              pushpaka.position.set(party[activeIdx].rig.root.position.x, Math.max(2.5, Math.min(22, party[activeIdx].rig.root.position.y + 0.5)), party[activeIdx].rig.root.position.z);
+              speakHindi('पुष्पक विमान', 'A/D से मोड़ें, Q/Z या UP/DOWN से ऊँचाई (2.5m - 22m) नियंत्रित करें!', 3.6);
+            }
+            this.classList.toggle('on', pushpakaPilotActive);
+            return;
+          }
+          isFly = !isFly; this.classList.toggle('on', isFly);
+        };
+        document.getElementById('btnView').onclick = function () {
+          viewMode = (viewMode + 1) % 3;
+          speakHindi('कैमरा व्यू', ['Follow View', 'Close Hero View', 'Wide Aerial View'][viewMode], 1.6);
+        };
+        document.getElementById('btnDance').onclick = function () {
+          if (!inDwapar) { speakHindi('रासलीला', 'रासलीला गोकुल धाम (द्वापर युग) में उपलब्ध है!', 2.2); return; }
+          raasleelaActive = !raasleelaActive;
+          raasMandala.material.opacity = raasleelaActive ? 0.68 : 0;
+          if (raasleelaActive) { playFluteMelody(); spawnPetalShower(new THREE.Vector3(420, 2, 456), 34); speakHindi('रासलीला', 'श्री कृष्ण की बाँसुरी पर गोपियाँ और राधा रानी रासलीला कर रही हैं!', 4.2); }
+        };
+        document.getElementById('btnJump').onclick = function () {
+          if (!isFly && !pushpakaPilotActive && !mountedVehicle) { jumpBuffer = 0.16; if (grounded || coyoteTime > 0) { velY = PHYSICS.jump; grounded = false; coyoteTime = 0; jumpBuffer = 0; playJump(); } }
+        };
+        document.getElementById('btnDodge').onclick = function () {
+          velX -= Math.sin(yaw) * 15; velZ -= Math.cos(yaw) * 15; dodgeTimer = 0.22; playJump();
+        };
+        document.getElementById('btnUp').onpointerdown = function () { flyUp = true; };
+        document.getElementById('btnUp').onpointerup = function () { flyUp = false; };
+        document.getElementById('btnDown').onpointerdown = function () { flyDown = true; };
+        document.getElementById('btnDown').onpointerup = function () { flyDown = false; };
+
+        function toggleMount() {
+          initAudio(); var hp = (inDwapar ? krishnaRig : party[activeIdx].rig).root.position;
+          if (mountedVehicle) { mountedVehicle = null; hp.y = getGroundY(hp.x, hp.z); speakHindi('सवारी', 'आप नीचे उतर गए।', 1.5); return; }
+          var dA = hp.distanceTo(ashwa.position), dR = hp.distanceTo(rath.position);
+          if (dA < 16 && dA <= dR) { mountedVehicle = 'ashwa'; hp.y = getGroundY(hp.x, hp.z) + 2.1; playNeigh(); speakHindi('अश्व सवारी', 'आप शाही अश्व पर सवार हैं!', 2.2); }
+          else if (dR < 18) { mountedVehicle = 'rath'; hp.y = getGroundY(hp.x, hp.z) + 2.1; playBell(); speakHindi('शाही रथ', 'आप शाही रथ चला रहे हैं!', 2.2); }
+          else speakHindi('सूचना', 'अश्व या रथ के पास जाएँ और V दबाएँ।', 2.2);
+        }
+        document.getElementById('btnVehicle').onclick = toggleMount;
+
+        function defeatBaliFromCover() {
+          if (!baliAlive) return;
+          if (!sugreevIntroduced) { speakHindi('पहले सुग्रीव से मिलें', 'हनुमान जी के साथ सुग्रीव से मित्रता करें, फिर बाली का सामना होगा।', 3.5); return; }
+          baliAlive = false; baliRig.root.visible = false;
+          ambushRing.visible = false; ambushLabel.visible = false;
+          senaActive = true; sugreevIntroduced = true; sugreevNpc.rig.root.visible = true;
+          playBow(); playThunder(); setTimeout(playShankh, 350);
+          spawnPetalShower(party[activeIdx].rig.root.position, 35);
+          speakHindi('किष्किंधा', 'पेड़ के पीछे से बाण चलाकर बाली का वध हुआ! सुग्रीव और 14 वानर योद्धा आपके साथ हैं!', 5.0);
+        }
+
+        function triggerTalkOrAct() {
+          initAudio(); var hp = (inDwapar ? krishnaRig : party[activeIdx].rig).root.position;
+          if (ravanaDefeated && !inDwapar && dwaparPortal.visible && hp.distanceTo(dwaparPortal.position) < 9.5) {
+            inDwapar = true; pushpakaPilotActive = false; isFly = false;
+            krishnaRig.root.visible = true; balaramaRig.root.visible = true; radhaRig.root.visible = true;
+            ramaRig.root.visible = false; lakshmanaRig.root.visible = false; hanumanRig.root.visible = false; sita.root.visible = false;
+            krishnaRig.root.position.set(420, getGroundY(420, 485), 485);
+            document.getElementById('activeCharBadge').textContent = 'PLAYING: SHRI KRISHNA';
+            playFluteMelody(); spawnPetalShower(krishnaRig.root.position, 32);
+            speakHindi('द्वापर युग: गोकुल धाम', 'गोकुल धाम में आपका स्वागत है! रासलीला (R), गोवर्धन पर्वत (E) और कंस वध (T)!', 5.4);
+            return;
+          }
+          if (inDwapar) {
+            if (hp.distanceTo(tretaReturnPortal.position) < 9.5) {
+              inDwapar = false;
+              krishnaRig.root.visible = false; balaramaRig.root.visible = false; radhaRig.root.visible = false;
+              ramaRig.root.visible = true; lakshmanaRig.root.visible = true; hanumanRig.root.visible = hanumanIntroduced; sita.root.visible = true;
+              party[activeIdx].rig.root.position.set(16, getGroundY(16, 450), 450);
+              document.getElementById('activeCharBadge').textContent = 'PLAYING: ' + party[activeIdx].label;
+              speakHindi('अयोध्या वापसी', 'आप त्रेता युग अयोध्या में लौट आए हैं।', 2.8);
+              return;
+            }
+            if (!dahiBroken && hp.distanceTo(dahiHandi.position) < 9) { dahiBroken = true; dahiHandi.visible = false; ramaHp = ramaMaxHp; playWeddingChime(); spawnPetalShower(hp, 24); speakHindi('दही हांडी', 'दही हांडी फूटी! माखन से शक्ति पूर्ण हुई।', 3.4); return; }
+            if (!govardhanLifted && Math.hypot(hp.x - 420, hp.z - 345) < 22) { govardhanLifted = true; playShankh(); speakHindi('गोवर्धन लीला', 'श्री कृष्ण ने गोवर्धन पर्वत उठाकर गोकुल की रक्षा की!', 4.2); return; }
+            if (hp.distanceTo(nandaBabaRig.root.position) < 12) { speakHindi('नंद बाबा', 'लल्ला, तुम सदा गोकुल के उजाले हो!', 3.2); return; }
+            if (hp.distanceTo(yashodaRig.root.position) < 12) { speakHindi('यशोदा मैया', 'कान्हा, माखन खाकर बाहर खेलना!', 3.2); return; }
+            return;
+          }
+          if (baliAlive && hp.distanceTo(ambushRing.position) < 9.5) { defeatBaliFromCover(); return; }
+          if (dhanushBroken && !parashuramMet && hp.distanceTo(parashuramRig.root.position) < 18) {
+            parashuramMet = true; playThunder(); spawnPetalShower(hp, 24);
+            speakHindi('भगवान परशुराम', 'शिव धनुष किसने तोड़ा? श्रीराम के तेज और धर्म को पहचानकर परशुराम जी ने उन्हें आशीर्वाद दिया।', 5.8);
+            return;
+          }
+          if (!jatayuSpoken && hp.distanceTo(jatayu.position) < 18) {
+            jatayuSpoken = true; playBell();
+            speakHindi('जटायु', 'हे राम! रावण माता सीता को पुष्पक विमान में दक्षिण दिशा स्वर्ण लंका की ओर ले गया है!', 5.6);
+            return;
+          }
+          if (hp.distanceTo(kevatBoat.position) < 16) {
+            playBell(); speakHindi('केवट', 'हे प्रभु! मैंने आपके चरण धो दिए हैं, अब प्रेमपूर्वक सरयू/गंगा पार चलें।', 4.6);
+            return;
+          }
+          if (!sugreevIntroduced && hanumanIntroduced && hp.distanceTo(sugreevNpc.rig.root.position) < 18) {
+            sugreevIntroduced = true; sugreevNpc.rig.root.visible = true;
+            playShankh(); spawnPetalShower(hp, 28);
+            speakHindi('सुग्रीव से मित्रता', 'हनुमान जी ने प्रभु राम को सुग्रीव से मिलवाया। बाली प्रसंग के बाद वानर सेना भी साथ चलेगी।', 5.8);
+            return;
+          }
+          if (hanumanIntroduced && !hanumanHugDone && hp.distanceTo(hanumanRig.root.position) < 10 && !hugActive) {
+            hanumanHugDone = true; hugActive = true; hugTimer = 2.2; playWeddingChime();
+            speakHindi('राम-हनुमान मिलन', 'प्रभु श्रीराम ने हनुमान जी को प्रेमपूर्वक हृदय से लगा लिया।', 4.8);
+            return;
+          }
+          if (hp.z <= -90 && hp.z >= -335 && setuBuilt < setuTotal) { buildNextSetuStone(); return; }
+          if (!dhanushBroken && hp.distanceTo(mithila.position) <= 18) {
+            dhanushBroken = true; parashuramRig.root.visible = true;
+            dhanushLeft.position.set(-3, -1.5, 0); dhanushRight.position.set(3, -1.5, 0);
+            playThunder(); setTimeout(playWeddingChime, 400); spawnPetalShower(hp, 45);
+            speakHindi('मिथिला स्वयंवर', 'जय श्री राम! शिव धनुष भंग हुआ! परशुराम संवाद के बाद विवाह मंडप में चारों भाइयों का विवाह होगा।', 5.6);
+            return;
+          }
+          if (!shadiDone && hp.distanceTo(mandap.position) <= 18) {
+            shadiDone = true; dootActive = true; mithilaDootRig.root.visible = true;
+            sita.root.visible = true; sita.root.position.set(hp.x + 2, getGroundY(hp.x + 2, hp.z + 5), hp.z + 5); playWeddingChime(); spawnPetalShower(hp, 55);
+            speakHindi('विवाह मंडप', 'चारों भाइयों का शुभ विवाह संपन्न! मिथिला दूत दूत पत्र लेकर राजा दशरथ के पास अयोध्या रवाना हुए।', 5.8);
+            return;
+          }
+          for (var i = 0; i < npcs.length; i++) {
+            if (npcs[i].rig.root.position.distanceTo(hp) < 16) { playBell(); speakHindi(npcs[i].name, npcs[i].line, 4.5); return; }
+          }
+          speakHindi('सूचना', 'धनुष, मंडप, केवट, जटायु, बाली या समुद्र तट के पास E दबाएँ।', 2.4);
+        }
+        document.getElementById('btnTalk').onclick = triggerTalkOrAct;
+
+        function triggerAttack() {
+          initAudio(); playBow();
+          var h = (inDwapar ? krishnaRig : party[activeIdx].rig).root;
+          if (!inDwapar && baliAlive && h.position.distanceTo(ambushRing.position) < 10.5) { defeatBaliFromCover(); return; }
+          var from = h.position.clone().add(new THREE.Vector3(0, 2.5, 0));
+          var targetPos = from.clone().addScaledVector(new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), 38);
+          var bestD = 36;
+          if (inDwapar) {
+            kansaAsuras.forEach(function (a) { if (a.alive) { var d = a.rig.root.position.distanceTo(h.position); if (d < bestD) { bestD = d; targetPos = a.rig.root.position.clone().add(new THREE.Vector3(0, 2, 0)); } } });
+            if (kansaAlive && kansaRig.root.position.distanceTo(h.position) < bestD) targetPos = kansaRig.root.position.clone().add(new THREE.Vector3(0, 2.2, 0));
+          } else {
+            enemies.forEach(function (e) { if (e.alive) { var d = e.rig.root.position.distanceTo(h.position); if (d < bestD) { bestD = d; targetPos = e.rig.root.position.clone().add(new THREE.Vector3(0, 2.2, 0)); } } });
+          }
+          spawnProjectile(from, targetPos, 0xfacc15, 44, activeIdx === 2 ? 45 : 35, false, activeIdx);
+        }
+        document.getElementById('btnStrike').onclick = triggerAttack;
+
+        document.getElementById('btnShakti').onclick = function () {
+          initAudio(); playShankh(); playThunder();
+          var h = (inDwapar ? krishnaRig : party[activeIdx].rig).root;
+          var from = h.position.clone().add(new THREE.Vector3(0, 2.6, 0));
+          var target = inDwapar ? kansaRig.root.position.clone().add(new THREE.Vector3(0, 2.2, 0)) : ravanaRig.root.position.clone().add(new THREE.Vector3(0, 2.2, 0));
+          spawnProjectile(from, target, inDwapar ? 0x38bdf8 : 0xf43f5e, 46, 260, true, activeIdx);
+          if (inDwapar) speakHindi('सुदर्शन चक्र!', 'श्री कृष्ण ने सुदर्शन चक्र का संधान किया!', 2.8);
+          else if (activeIdx === 0) speakHindi('ब्रह्मास्त्र!', 'प्रभु श्री राम ने ब्रह्मास्त्र का संधान किया!', 3.2);
+          else speakHindi('शक्ति प्रहार', party[activeIdx].label + ' ने शक्ति प्रहार किया!', 2.6);
+        };
+
+        document.getElementById('btnRetryWar').onclick = function () {
+          ramaDefeated = false; ramaHp = ramaMaxHp; energy = 100;
+          document.getElementById('defeatOverlay').classList.remove('show');
+          document.getElementById('ramaHpFill').style.width = '100%';
+          party[activeIdx].rig.root.position.set(0, 0.8, -440); velX = velZ = velY = 0; grounded = false;
+        };
+
+        // Joystick & Full 360° Drag Orbit Camera + Mouse Wheel Zoom
+        var joy = document.getElementById('movePad'), stick = document.getElementById('stick'), joyId = null;
+        joy.addEventListener('pointerdown', function (e) { joyId = e.pointerId; joy.setPointerCapture(joyId); });
+        joy.addEventListener('pointermove', function (e) {
+          if (e.pointerId !== joyId) return;
+          var r = joy.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+          var max = r.width * 0.34, len = Math.hypot(dx, dy);
+          if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+          moveX = dx / max; moveY = dy / max;
+          stick.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+        });
+        function releaseJoy() { joyId = null; moveX = moveY = 0; stick.style.transform = 'translate(-50%, -50%)'; }
+        joy.addEventListener('pointerup', releaseJoy); joy.addEventListener('pointercancel', releaseJoy); joy.addEventListener('lostpointercapture', releaseJoy);
+
+        var look = document.getElementById('look'), lookId = null, lx = 0, ly = 0;
+        look.addEventListener('pointerdown', function (e) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; look.setPointerCapture(lookId); });
+        look.addEventListener('pointermove', function (e) {
+          if (e.pointerId !== lookId) return;
+          yaw -= (e.clientX - lx) * 0.006; pitch = Math.max(-0.1, Math.min(0.65, pitch - (e.clientY - ly) * 0.004));
+          lx = e.clientX; ly = e.clientY;
+        });
+        look.addEventListener('pointerup', function () { lookId = null; }); look.addEventListener('pointercancel', function () { lookId = null; });
+        window.addEventListener('wheel', function (e) { camDist = Math.max(6.5, Math.min(34, camDist + e.deltaY * 0.018)); }, { passive: true });
+
+        window.addEventListener('keydown', function (e) {
+          var k = e.key.toLowerCase(); keys[k] = true;
+          if (!window.__GAME_STARTED__) return;
+          if (k === 'c' && e.shiftKey) document.getElementById('btnView').click();
+          else if (k === 'c') document.getElementById('btnSwitch').click();
+          else if (k === 'r') document.getElementById('btnDance').click();
+          else if (k === 'e') triggerTalkOrAct();
+          else if (k === 'v') toggleMount();
+          else if (k === 'f') document.getElementById('btnFly').click();
+          else if (k === 't') document.getElementById('btnShakti').click();
+          else if (k === ' ') document.getElementById('btnJump').click();
+        });
+        window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
+
+        // ---- MAIN LOOP ----
+        var auraRing = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.045, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.48 }));
+        auraRing.rotation.x = Math.PI / 2; scene.add(auraRing);
+        var clock = new THREE.Clock(), animTime = 0, mmCtx = document.getElementById('minimap').getContext('2d');
+
+        function animate() {
+          requestAnimationFrame(animate);
+          var dt = Math.min(clock.getDelta(), 0.045); animTime += dt;
+          var hero = inDwapar ? krishnaRig.root : party[activeIdx].rig.root;
+          var ix = Math.max(-1, Math.min(1, moveX + (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0)));
+          var iy = Math.max(-1, Math.min(1, moveY + (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0)));
+          var moving = Math.abs(ix) + Math.abs(iy) > 0.08;
+          var speed = mountedVehicle === 'rath' ? 32 : mountedVehicle === 'ashwa' ? 28 : (isSprint ? 32 : 18);
+
+          auraRing.position.set(hero.position.x, hero.position.y + 0.12, hero.position.z);
+          auraRing.scale.setScalar(1 + Math.sin(animTime * 3.2) * 0.08);
+          if (moving && Math.random() < 0.12) spawnPetalShower(new THREE.Vector3(hero.position.x, 0.2, hero.position.z), 2);
+
+          // UPGRADE 1: STRICT SMOOTH PUSHPAKA VIMANA FLIGHT CONTROL
+          if (pushpakaPilotActive && ravanaDefeated && !inDwapar) {
+            if (Math.abs(ix) > 0.08) yaw -= ix * dt * 1.25;
+            var pSpd = -iy * 24;
+            pushpaka.position.x -= Math.sin(yaw) * pSpd * dt;
+            pushpaka.position.z -= Math.cos(yaw) * pSpd * dt;
+            if (flyUp || keys.q) pushpaka.position.y += 9 * dt;
+            if (flyDown || keys.z) pushpaka.position.y -= 9 * dt;
+            pushpaka.position.y = Math.max(2.5, Math.min(22.0, pushpaka.position.y));
+            pushpaka.rotation.y = yaw;
+            hero.position.copy(pushpaka.position);
+            var deckOffsets = [[-1.6, 0.2, 1.4], [1.6, 0.2, 1.4], [-1.6, 0.2, -1.4], [1.6, 0.2, -1.4]];
+            [ramaRig, sita, lakshmanaRig, hanumanRig].forEach(function (rig, idx) {
+              if (!rig.root.visible) return;
+              var ox = deckOffsets[idx][0], oz = deckOffsets[idx][2];
+              rig.root.position.set(
+                pushpaka.position.x + ox * Math.cos(yaw) - oz * Math.sin(yaw),
+                pushpaka.position.y + 0.65,
+                pushpaka.position.z + ox * Math.sin(yaw) + oz * Math.cos(yaw)
+              );
+              rig.root.rotation.y = yaw;
+            });
+          } else {
+            // PHYSICS: acceleration, inertia, friction, wall sliding and gravity.
+            var fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+            var inputLen = Math.hypot(ix, iy);
+            if (inputLen > 1) { ix /= inputLen; iy /= inputLen; }
+            var desiredX = (rx * ix + fx * -iy) * speed;
+            var desiredZ = (rz * ix + fz * -iy) * speed;
+            var accel = grounded ? PHYSICS.acceleration : PHYSICS.airAcceleration;
+            if (moving) {
+              velX += (desiredX - velX) * Math.min(1, accel * dt / Math.max(speed, 1));
+              velZ += (desiredZ - velZ) * Math.min(1, accel * dt / Math.max(speed, 1));
+            } else {
+              var drag = grounded ? PHYSICS.groundDrag : PHYSICS.airDrag;
+              velX *= Math.max(0, 1 - drag * dt); velZ *= Math.max(0, 1 - drag * dt);
+            }
+            if (dodgeTimer > 0) dodgeTimer = Math.max(0, dodgeTimer - dt);
+            var nx = Math.max(-190, Math.min(520, hero.position.x + velX * dt));
+            var nz = Math.max(-535, Math.min(520, hero.position.z + velZ * dt));
+            if (isSolidAt(nx, hero.position.z)) velX = 0; else hero.position.x = nx;
+            if (isSolidAt(hero.position.x, nz)) velZ = 0; else hero.position.z = nz;
+            if (moving && Math.hypot(velX, velZ) > 0.7) hero.rotation.y = Math.atan2(velX, velZ);
+            if (mountedVehicle === 'rath') { wheelL.rotation.x += dt * Math.hypot(velX, velZ) * 0.42; wheelR.rotation.x += dt * Math.hypot(velX, velZ) * 0.42; }
+            if (mountedVehicle === 'ashwa') { ashwa.position.set(hero.position.x, getGroundY(hero.position.x, hero.position.z), hero.position.z); ashwa.rotation.y = hero.rotation.y; }
+            if (mountedVehicle === 'rath') { rath.position.set(hero.position.x, getGroundY(hero.position.x, hero.position.z), hero.position.z); rath.rotation.y = hero.rotation.y; }
+
+            if (isFly) {
+              grounded = false; coyoteTime = 0; velY = 0;
+              if (flyUp) hero.position.y = Math.min(36, hero.position.y + 16 * dt);
+              else if (flyDown) hero.position.y = Math.max(1.2, hero.position.y - 16 * dt);
+            } else if (mountedVehicle) {
+              grounded = true; coyoteTime = 0; hero.position.y = getGroundY(hero.position.x, hero.position.z) + 2.1; velY = 0;
+            } else {
+              var gy = getGroundY(hero.position.x, hero.position.z);
+              if (grounded) coyoteTime = 0.11; else coyoteTime = Math.max(0, coyoteTime - dt);
+              if (jumpBuffer > 0) jumpBuffer = Math.max(0, jumpBuffer - dt);
+              if (jumpBuffer > 0 && (grounded || coyoteTime > 0)) {
+                velY = PHYSICS.jump; grounded = false; coyoteTime = 0; jumpBuffer = 0; playJump();
+              }
+              velY = Math.max(-PHYSICS.terminalSpeed, velY - PHYSICS.gravity * dt);
+              hero.position.y += velY * dt;
+              if (hero.position.y <= gy) { hero.position.y = gy; velY = 0; grounded = true; }
+              else grounded = false;
+              if (hero.position.y < -18) { hero.position.set(0, getGroundY(0, hero.position.z) + 2, hero.position.z); velX = velZ = velY = 0; grounded = false; }
+            }
+          }
+
+          if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) bannerEl.style.opacity = '0'; }
+          if (!dasharathaDead && shadiDone && !inDwapar && hero.position.z < 420 && Math.abs(hero.position.x) < 60) {
+            dasharathaDead = true; dasharathaNpc.rig.root.visible = false;
+            speakHindi('महाराज दशरथ का स्वर्गवास', 'पुत्र वियोग में महाराज दशरथ ने प्राण त्याग दिए। भरत, शत्रुघ्न व तीनों बहुएँ अयोध्या में रहेंगे; राम, सीता और लक्ष्मण वन की ओर बढ़ते हैं।', 6.2);
+          }
+          if (autoDayNight) dayTime = (dayTime + dt * 0.005) % 1;
+          var isNight = dayTime > 0.78 || dayTime < 0.14;
+          skyMat.color.setHex(isNight ? 0x0b1026 : 0xd99b6c);
+          scene.background.setHex(isNight ? 0x0b1026 : 0xc98c63);
+          starMat.opacity = isNight ? 0.9 : 0; sunOrb.visible = !isNight;
+
+          // Sita Haran & Lanka Dahan
+          if (!haranDone && shadiDone && !inDwapar && hero.position.z < 185 && hero.position.z > 130) {
+            haranDone = true; haranFlightActive = true; haranFlightTime = 0; jatayuFlightActive = true;
+            sita.root.visible = true; pushpaka.position.set(0, 14, 160); pushpaka.visible = true;
+            playThunder(); spawnPetalShower(hero.position, 34);
+            speakHindi('सीता हरण', 'रावण माता सीता को पुष्पक विमान में लेकर आकाश मार्ग से लंका की ओर जा रहा है! जटायु उनकी रक्षा के लिए उड़ते हैं।', 5.8);
+          }
+          if (haranFlightActive) {
+            haranFlightTime += dt; pushpaka.position.z = Math.max(-380, 160 - haranFlightTime * 34);
+            pushpaka.position.y = 14 + Math.sin(animTime * 2.8) * 1.3; pushpaka.position.x = Math.sin(haranFlightTime * 0.42) * 5;
+            sita.root.position.set(pushpaka.position.x, pushpaka.position.y + 1.6, pushpaka.position.z + 1.0);
+            if (pushpaka.position.z <= -380) haranFlightActive = false;
+          }
+          if (pushpakaReturnActive && !pushpakaPilotActive && ravanaDefeated && !inDwapar) {
+            pushpaka.position.x += (hero.position.x - pushpaka.position.x) * Math.min(1, dt * 3);
+            pushpaka.position.z += (hero.position.z + 6 - pushpaka.position.z) * Math.min(1, dt * 3);
+            pushpaka.position.y = hero.position.y + 5.2 + Math.sin(animTime * 2.5) * 0.55;
+            haranRavanaRig.root.visible = false;
+          }
+          if (jatayuFlightActive) {
+            jatayuWingL.rotation.z = 0.08 + Math.sin(animTime * 13) * 0.42; jatayuWingR.rotation.z = -0.08 - Math.sin(animTime * 13) * 0.42;
+            jatayu.position.x += (pushpaka.position.x - 2 - jatayu.position.x) * Math.min(1, dt * 1.5);
+            jatayu.position.z += (pushpaka.position.z + 9 - jatayu.position.z) * Math.min(1, dt * 1.5);
+            jatayu.position.y = 12 + Math.sin(animTime * 4) * 1.5;
+            if (pushpaka.position.z < 80) { jatayuFlightActive = false; jatayu.position.set(-8, 0.4, 145); speakHindi('जटायु का बलिदान', 'जटायु ने रावण से युद्ध किया और घायल होकर धरती पर गिर पड़े।', 4.2); }
+          } else { jatayuWingL.rotation.z = 0.08; jatayuWingR.rotation.z = -0.08; }
+          if (!inDwapar && hero.position.z < -340 && !lankaDahanActive) {
+            lankaDahanActive = true; lankaDahanFires.forEach(function (f) { f.visible = true; });
+            speakHindi('लंका दहन', 'स्वर्ण लंका में अग्नि प्रज्वलित हो उठी!', 3.6);
+          }
+          if (lankaDahanActive) lankaDahanFires.forEach(function (f, i) { f.scale.y = 0.9 + Math.sin(animTime * 12 + i) * 0.3; });
+
+          setuStones.forEach(function (s) { s.mesh.position.y = s.baseY + Math.sin(animTime * 2.2 + s.phase) * 0.14; });
+
+          // UPGRADE 2: Running Mithila Doot with "दूत पत्र"
+          if (dootActive && !dootArrived && mithilaDootRig.root.visible) {
+            var ddx = -2 - mithilaDootRig.root.position.x, ddz = 472 - mithilaDootRig.root.position.z;
+            var dDist = Math.hypot(ddx, ddz);
+            if (dDist > 3.5) {
+              mithilaDootRig.root.position.x += (ddx / dDist) * 14 * dt;
+              mithilaDootRig.root.position.z += (ddz / dDist) * 14 * dt;
+              mithilaDootRig.root.rotation.y = Math.atan2(ddx, ddz);
+              mithilaDootRig.root.position.y = getGroundY(mithilaDootRig.root.position.x, mithilaDootRig.root.position.z);
+            } else {
+              dootArrived = true; dootActive = false;
+              speakHindi('दूत पत्र संदेश', 'महाराज दशरथ! मिथिला से शुभ समाचार—चारों राजकुमारों का विवाह संपन्न हुआ!', 5.2);
+            }
+          }
+
+          // UPGRADE 3: Dwapar Yug Portal, Balarama Grounded Follower & Combat AI, Raasleela
+          dwaparPortal.rotation.y += dt * 1.1; tretaReturnPortal.rotation.y += dt * 1.1;
+          if (ravanaDefeated) dwaparPortal.visible = true;
+          if (inDwapar) {
+            if (govardhanLifted) govardhanTop.position.set(krishnaRig.root.position.x, krishnaRig.root.position.y + 8.5, krishnaRig.root.position.z);
+            var btx = krishnaRig.root.position.x + 3.2, btz = krishnaRig.root.position.z + 2.8;
+            balaramaRig.root.position.x += (btx - balaramaRig.root.position.x) * Math.min(1, dt * 4.2);
+            balaramaRig.root.position.z += (btz - balaramaRig.root.position.z) * Math.min(1, dt * 4.2);
+            balaramaRig.root.position.y = getGroundY(balaramaRig.root.position.x, balaramaRig.root.position.z);
+            balaramaCd -= dt;
+            if (balaramaCd <= 0) {
+              kansaAsuras.forEach(function (a) {
+                if (a.alive && a.rig.root.position.distanceTo(balaramaRig.root.position) < 6.5) {
+                  a.hp -= 22; balaramaCd = 1.1; playGada();
+                  if (a.hp <= 0) { a.alive = false; a.rig.root.visible = false; }
+                }
+              });
+            }
+            if (!raasleelaActive) {
+              radhaRig.root.position.x += (krishnaRig.root.position.x - 3.0 - radhaRig.root.position.x) * Math.min(1, dt * 3.4);
+              radhaRig.root.position.z += (krishnaRig.root.position.z + 2.4 - radhaRig.root.position.z) * Math.min(1, dt * 3.4);
+              radhaRig.root.position.y = getGroundY(radhaRig.root.position.x, radhaRig.root.position.z);
+            } else {
+              gopis.forEach(function (gr, gi) {
+                var ang = (gi / gopis.length) * Math.PI * 2 + animTime * 1.25;
+                gr.root.position.x = 420 + Math.cos(ang) * 6.8;
+                gr.root.position.z = 456 + Math.sin(ang) * 6.8;
+                gr.root.rotation.y = -ang + Math.PI;
+              });
+            }
+          }
+
+          // Hanuman introduction in Kishkindha
+          if (!hanumanIntroduced && !inDwapar && hero.position.z < 62 && hero.position.z > -5) {
+            hanumanIntroduced = true; hanumanRig.root.visible = true;
+            hanumanRig.root.position.set(hero.position.x - 7, getGroundY(hero.position.x - 7, hero.position.z + 7), hero.position.z + 7);
+            speakHindi('हनुमान जी से प्रथम भेंट', 'किष्किंधा के वन में हनुमान जी श्रीराम और लक्ष्मण से मिले। एक बार पास जाकर E दबाएँ और मिलन करें!', 6.0);
+          }
+
+          // Party Formation + AI Auto-Combat
+          if (!inDwapar && !pushpakaPilotActive) {
+            party.forEach(function (p, i) {
+              if (i === activeIdx || (i === 2 && !hanumanIntroduced)) return;
+              p.rig.root.visible = true;
+              var slot = i === 0 ? -4 : i === 1 ? 4 : 2;
+              var tx = hero.position.x + slot, tz = hero.position.z + 3.2;
+              var fx = p.rig.root.position.x + (tx - p.rig.root.position.x) * Math.min(1, dt * 4);
+              var fz = p.rig.root.position.z + (tz - p.rig.root.position.z) * Math.min(1, dt * 4);
+              if (!isSolidAt(fx, fz)) { p.rig.root.position.x = fx; p.rig.root.position.z = fz; }
+              p.rig.root.position.y = getGroundY(p.rig.root.position.x, p.rig.root.position.z);
+
+              p.cd -= dt;
+              if (p.cd <= 0 && window.__GAME_STARTED__) {
+                var aiTarget = null, aiBestD = 36;
+                enemies.forEach(function (e) {
+                  if (e.alive) {
+                    var ed = e.rig.root.position.distanceTo(p.rig.root.position);
+                    if (ed < aiBestD) { aiBestD = ed; aiTarget = e; }
+                  }
+                });
+                if (aiTarget) {
+                  p.cd = i === 2 ? 1.0 : 1.35;
+                  if (i === 2 && aiBestD < 6.5) {
+                    playGada();
+                    if (aiTarget.isFinal) aiTarget.hp = Math.max(1, aiTarget.hp - 12);
+                    else { aiTarget.hp -= 24; if (aiTarget.hp <= 0) { aiTarget.alive = false; aiTarget.rig.root.visible = false; } }
+                  } else {
+                    spawnProjectile(p.rig.root.position.clone().add(new THREE.Vector3(0, 2.2, 0)), aiTarget.rig.root.position.clone().add(new THREE.Vector3(0, 2, 0)), 0xfbbf24, 38, 18, false, i);
+                  }
+                }
+              }
+            });
+          }
+
+          if (hugActive) {
+            hugTimer -= dt;
+            var hx = ramaRig.root.position.x, hz = ramaRig.root.position.z;
+            hanumanRig.root.position.x += (hx + 1.0 - hanumanRig.root.position.x) * Math.min(1, dt * 7);
+            hanumanRig.root.position.z += (hz + 0.6 - hanumanRig.root.position.z) * Math.min(1, dt * 7);
+            hanumanRig.lArm.rotation.z = -0.9; hanumanRig.rArm.rotation.z = 0.9;
+            ramaRig.lArm.rotation.z = 0.9; ramaRig.rArm.rotation.z = -0.9;
+            if (hugTimer <= 0) { hugActive = false; hanumanRig.lArm.rotation.z = 0; hanumanRig.rArm.rotation.z = 0; ramaRig.lArm.rotation.z = 0; ramaRig.rArm.rotation.z = 0; }
+          }
+
+          // UPGRADE 1: Mata Sita smooth getGroundY(x, z) grounding when on foot
+          if (!haranFlightActive && !pushpakaPilotActive && !inDwapar && (ravanaDefeated || (shadiDone && !haranDone))) {
+            sita.root.visible = true;
+            sita.root.position.x += (hero.position.x + 2.2 - sita.root.position.x) * Math.min(1, dt * 3.2);
+            sita.root.position.z += (hero.position.z + 4.8 - sita.root.position.z) * Math.min(1, dt * 3.2);
+            var targetSitaY = getGroundY(sita.root.position.x, sita.root.position.z);
+            sita.root.position.y += (targetSitaY - sita.root.position.y) * Math.min(1, dt * 8.0);
+          }
+
+          // Balanced 14 Vanar vs 16 Rakshasa + Boss Rush
+          var aliveVanar = vanarSena.filter(function (v) { return v.alive; }).length;
+          var aliveRakshasa = 0, activeBoss = null;
+          if (senaActive && !inDwapar) {
+            vanarSena.forEach(function (v) {
+              if (!v.alive) return;
+              var nearest = null, bestD = 90;
+              enemies.forEach(function (e) { if (e.alive) { var d = v.rig.root.position.distanceTo(e.rig.root.position); if (d < bestD) { bestD = d; nearest = e; } } });
+              if (nearest && bestD > 3.2) {
+                var vnx = v.rig.root.position.x + ((nearest.rig.root.position.x - v.rig.root.position.x) / bestD) * v.speed * dt;
+                var vnz = v.rig.root.position.z + ((nearest.rig.root.position.z - v.rig.root.position.z) / bestD) * v.speed * dt;
+                if (!isSolidAt(vnx, vnz)) { v.rig.root.position.x = vnx; v.rig.root.position.z = vnz; }
+              } else if (nearest) {
+                v.cd -= dt;
+                if (v.cd <= 0) {
+                  v.cd = 1.05; playGada();
+                  if (nearest.isFinal) nearest.hp = Math.max(1, nearest.hp - 6);
+                  else { nearest.hp -= v.atk; if (nearest.hp <= 0) { nearest.alive = false; nearest.rig.root.visible = false; } }
+                }
+              } else {
+                var slotX = ((vanarSena.indexOf(v) % 7) - 3) * 2.8;
+                var slotZ = 8 + Math.floor(vanarSena.indexOf(v) / 7) * 3;
+                v.rig.root.position.x += (hero.position.x + slotX - v.rig.root.position.x) * Math.min(1, dt * 2.8);
+                v.rig.root.position.z += (hero.position.z + slotZ - v.rig.root.position.z) * Math.min(1, dt * 2.8);
+              }
+            });
+          }
+          if (!inDwapar) {
+            enemies.forEach(function (e) {
+              if (!e.alive) return;
+              if (e.isArmy) aliveRakshasa++;
+              var targetPos = hero.position, d = e.rig.root.position.distanceTo(hero.position), targetVanar = null;
+              if (senaActive) vanarSena.forEach(function (v) { if (!v.alive) return; var vd = e.rig.root.position.distanceTo(v.rig.root.position); if (vd < d) { d = vd; targetPos = v.rig.root.position; targetVanar = v; } });
+              if (e.isBoss && d < 85) activeBoss = e;
+              if (e.isFlying) e.rig.root.position.y = 10 + Math.sin(animTime * 2.5) * 2.8;
+              if (e.isFinal && e.hp < 120) e.hp = Math.min(e.maxHp, e.hp + dt * 22);
+              if (d < 85 && d > 3.6) {
+                var enx = e.rig.root.position.x + ((targetPos.x - e.rig.root.position.x) / d) * e.speed * dt;
+                var enz = e.rig.root.position.z + ((targetPos.z - e.rig.root.position.z) / d) * e.speed * dt;
+                if (!isSolidAt(enx, enz)) { e.rig.root.position.x = enx; e.rig.root.position.z = enz; }
+              } else if (d <= 4.6 && !ramaDefeated && window.__GAME_STARTED__) {
+                e.cd -= dt;
+                if (e.cd <= 0) {
+                  e.cd = e.isBoss ? 1.15 : 1.5;
+                  if (!targetVanar) { ramaHp = Math.max(0, ramaHp - (e.isBoss ? 14 : 6)); document.getElementById('ramaHpFill').style.width = ((ramaHp / ramaMaxHp) * 100) + '%'; }
+                  else { targetVanar.hp -= e.isBoss ? 14 : 6; if (targetVanar.hp <= 0) { targetVanar.alive = false; targetVanar.rig.root.visible = false; } }
+                  playGada();
+                  if (ramaHp <= 0) { ramaDefeated = true; document.getElementById('defeatOverlay').classList.add('show'); playSolemnTone(); }
+                }
+              }
+            });
+          }
+
+          document.getElementById('bossWrap').style.display = (activeBoss || (inDwapar && kansaAlive && kansaRig.root.position.distanceTo(hero.position) < 65)) ? 'block' : 'none';
+          if (inDwapar && kansaAlive && kansaRig.root.position.distanceTo(hero.position) < 65) {
+            document.getElementById('bossName').textContent = 'MAMA KANSA (USE SUDARSHANA CHAKRA T)';
+            document.getElementById('bossFill').style.width = Math.max(0, (kansaHp / kansaMaxHp) * 100) + '%';
+          } else if (activeBoss) {
+            document.getElementById('bossName').textContent = activeBoss.name + (activeBoss.isFinal ? ' (ONLY RAMA CAN SLAY!)' : '');
+            document.getElementById('bossFill').style.width = Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100) + '%';
+          }
+
+          // Projectiles & Boss Damage
+          for (var pi = projectiles.length - 1; pi >= 0; pi--) {
+            var pr = projectiles[pi]; pr.vel.y -= (pr.gravity || 0) * dt; pr.mesh.position.addScaledVector(pr.vel, dt);
+            if (pr.vel.lengthSq() > 0.01) pr.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), pr.vel.clone().normalize());
+            pr.life -= dt;
+            var hit = false;
+            if (inDwapar) {
+              kansaAsuras.forEach(function (a) {
+                if (!hit && a.alive && a.rig.root.position.distanceTo(pr.mesh.position) < 3.0) {
+                  a.hp -= pr.dmg; hit = true;
+                  if (a.hp <= 0) { a.alive = false; a.rig.root.visible = false; }
+                }
+              });
+              if (!hit && kansaAlive && kansaRig.root.position.distanceTo(pr.mesh.position) < 3.8) {
+                kansaHp -= pr.isAstra ? 140 : pr.dmg; hit = true;
+                if (kansaHp <= 0) {
+                  kansaAlive = false; kansaRig.root.visible = false;
+                  spawnPetalShower(kansaRig.root.position, 55); playShankh(); playWeddingChime();
+                  speakHindi('कंस वध संपन्न!', 'जय श्री कृष्ण! अत्याचारी मामा कंस का वध हुआ और मथुरा में धर्म की स्थापना हुई!', 6.5);
+                }
+              }
+            } else {
+              for (var ti2 = 0; ti2 < archeryTargets.length; ti2++) {
+                if (!archeryTargets[ti2].hit && archeryTargets[ti2].mesh.position.distanceTo(pr.mesh.position) < 2.5) {
+                  archeryTargets[ti2].hit = true; archeryTargets[ti2].mesh.visible = false; playBell(); hit = true; break;
+                }
+              }
+              for (var ei = 0; ei < enemies.length; ei++) {
+                var en = enemies[ei];
+                if (en.alive && en.rig.root.position.distanceTo(pr.mesh.position) < 3.2) {
+                  if (en.isFinal) {
+                    if (pr.ownerIdx !== 0) {
+                      en.hp = Math.max(1, en.hp - 8);
+                      speakHindi('आकाशवाणी', 'रावण का वध केवल प्रभु श्री राम के हाथों ही निश्चित है! (C दबाकर राम पर स्विच करें)', 2.5);
+                    } else if (pr.isAstra) en.hp -= 350;
+                    else en.hp -= pr.dmg;
+                  } else en.hp -= pr.dmg;
+                  hit = true;
+                  if (en.hp <= 0) {
+                    en.alive = false; en.rig.root.visible = false;
+                    if (en.isFinal && !ravanaDefeated) {
+                      ravanaDefeated = true; deepotsavActive = true; coronationDone = true; pushpakaReturnActive = true;
+                      pushpaka.visible = true; dwaparPortal.visible = true;
+                      pushpaka.position.set(hero.position.x, Math.max(3.5, hero.position.y + 5.0), hero.position.z - 8);
+                      spawnPetalShower(hero.position, 60); playWeddingChime(); playShankh();
+                      coronationBanner.style.display = 'block';
+                      coronationBanner.innerHTML = '👑 विभीषण: लंका के राजा &nbsp;|&nbsp; 👑 सुग्रीव: वानर सेना के राजा<br>पुष्पक विमान (F) से अयोध्या लौटें — द्वापर युग पोर्टल खुल गया है!';
+                      speakHindi('रावण वध एवं राज्याभिषेक!', 'जय श्री राम! अयोध्या में द्वापर युग पोर्टल और पुष्पक विमान खुल गए हैं!', 7.5);
+                    }
+                  }
+                  break;
+                }
+              }
+            }
+            if (hit || pr.life <= 0) { scene.remove(pr.mesh); projectiles.splice(pi, 1); }
+          }
+
+          animatedRigs.forEach(function (rg) {
+            rg.torso.scale.y = 1 + Math.sin(animTime * 2.1 + rg.blinkOffset) * 0.024;
+            var nearActive = (rg.root === hero || rg === balaramaRig || rg === radhaRig || rg === sita || rg === hanumanRig || rg === lakshmanaRig);
+            var stride = nearActive && moving && !pushpakaPilotActive ? Math.sin(animTime * 10 + rg.blinkOffset) * 0.42 : 0;
+            rg.lLeg.rotation.x = stride; rg.rLeg.rotation.x = -stride;
+            rg.lArm.rotation.x = -stride * 0.55; rg.rArm.rotation.x = stride * 0.55;
+            var bp = (animTime + rg.blinkOffset) % 3.8;
+            rg.eyelids.forEach(function (l) { l.scale.y = bp < 0.14 ? 1.15 : 0.12; });
+          });
+          lodTrees.forEach(function (t) { t.visible = t.position.distanceTo(hero.position) < 220; });
+          if (deepotsavActive) diyas.forEach(function (d) { d.scale.y = 1.45 + Math.sin(animTime * 14) * 0.3; });
+          for (var pti = petals.length - 1; pti >= 0; pti--) {
+            var pt = petals[pti]; pt.mesh.position.y += pt.vy * dt; pt.life -= dt;
+            if (pt.life <= 0) { scene.remove(pt.mesh); petals.splice(pti, 1); }
+          }
+          navelGlow.scale.setScalar(1 + Math.sin(animTime * 8) * 0.25);
+
+          // HUD & Zone Update
+          var hz = hero.position.z;
+          var zone = inDwapar ? (hz > 430 ? 'GOKUL DHAM & VRINDAVAN' : hz > 330 ? 'GOVARDHAN PARVAT' : 'MATHURA (KANSA ARENA)') : (hz > 410 ? 'AYODHYA MAHAL COURTYARD' : Math.abs(hero.position.x - 165) < 55 ? 'MITHILA EAST & MANDAP' : hz > 240 ? 'SARAYU / GANGA GHAT' : hz > 20 ? 'PANCHVATI & KISHKINDHA' : hz > -115 ? 'SAMUDRA TAT' : hz > -330 ? 'RAM SETU OCEAN' : hz > -445 ? 'ASHOK VATIKA & LANKA' : 'YUDDH BHUMI ARENA');
+          document.getElementById('zoneName').textContent = zone;
+          document.getElementById('statsLine').textContent = 'ENERGY ' + Math.round(energy) + (pushpakaPilotActive ? ' · PUSHPAKA' : (mountedVehicle ? ' · ' + mountedVehicle.toUpperCase() : (isFly ? ' · FLY' : ' · GROUND')));
+          document.getElementById('warPill').textContent = inDwapar ? ('ASURAS ' + kansaAsuras.filter(function (a) { return a.alive; }).length + ' · HP ' + Math.round(ramaHp)) : ('VANAR ' + aliveVanar + ' · RAKSHASA ' + aliveRakshasa + ' · HP ' + Math.round(ramaHp));
+
+          var objX = inDwapar ? 420 : (ravanaDefeated ? 24 : !dhanushBroken ? 165 : !shadiDone ? 165 : !jatayuSpoken ? -14 : baliAlive ? 16 : 0);
+          var objZ = inDwapar ? (!dahiBroken ? 474 : !govardhanLifted ? 345 : 312) : (ravanaDefeated ? 450 : !dhanushBroken ? 330 : !shadiDone ? 355 : !jatayuSpoken ? 152 : baliAlive ? 26 : setuBuilt < setuTotal ? -120 : -490);
+          var objName = inDwapar ? (!dahiBroken ? 'Break Dahi Handi (E)' : !govardhanLifted ? 'Lift Govardhan (E)' : kansaAlive ? 'Slay Mama Kansa (T)' : 'Return to Ayodhya (E)') : (ravanaDefeated ? 'Enter Dwapar Portal (E) or Fly (F)' : !dhanushBroken ? 'Break Shiva Dhanush East (E)' : !shadiDone ? 'Wedding Mandap East (E)' : !jatayuSpoken ? 'Talk to Jatayu (E)' : baliAlive ? 'Ambush Bali (E/ATK)' : setuBuilt < setuTotal ? 'Build "राम" Setu (E)' : 'Defeat Ravana as Rama (ASTRA/T)');
+          document.getElementById('storyBar').innerHTML = '<b>OBJECTIVE:</b> ' + objName + ' <span id="missionDist">(' + Math.round(Math.hypot(hero.position.x - objX, hz - objZ)) + 'm)</span>';
+          beaconGroup.position.set(objX, 0, objZ);
+
+          // UPGRADE 4: Full View Camera (Follow / Close Hero / Wide Aerial)
+          var target = new THREE.Vector3(hero.position.x, hero.position.y + 2.5, hero.position.z);
+          var dist = viewMode === 1 ? 6.2 : (viewMode === 2 ? 25.0 : (mountedVehicle ? 14 : camDist));
+          var hOff = viewMode === 1 ? 1.8 : (viewMode === 2 ? 12.5 : (2.4 + pitch * 8));
+          camera.position.lerp(new THREE.Vector3(target.x + Math.sin(yaw) * dist, target.y + hOff, target.z + Math.cos(yaw) * dist), Math.min(1, dt * 8));
+          camera.lookAt(target);
+
+          mmCtx.clearRect(0, 0, 86, 86);
+          mmCtx.fillStyle = 'rgba(10,16,26,0.92)'; mmCtx.beginPath(); mmCtx.arc(43, 43, 43, 0, Math.PI * 2); mmCtx.fill();
+          function mmDot(wx, wz, col, r) {
+            var dx = (wx - hero.position.x) * 0.18, dz = (wz - hero.position.z) * 0.18, d = Math.hypot(dx, dz);
+            if (d > 37) { dx = dx / d * 37; dz = dz / d * 37; }
+            mmCtx.fillStyle = col; mmCtx.beginPath(); mmCtx.arc(43 + dx, 43 + dz, r || 2.4, 0, Math.PI * 2); mmCtx.fill();
+          }
+          mmDot(ashwa.position.x, ashwa.position.z, '#ffffff', 2.4);
+          mmDot(rath.position.x, rath.position.z, '#facc15', 2.8);
+          if (ravanaDefeated) mmDot(dwaparPortal.position.x, dwaparPortal.position.z, '#38bdf8', 3.4);
+          if (inDwapar && kansaAlive) mmDot(kansaRig.root.position.x, kansaRig.root.position.z, '#f43f5e', 3.8);
+          else enemies.forEach(function (e) { if (e.alive) mmDot(e.rig.root.position.x, e.rig.root.position.z, e.isBoss ? '#f43f5e' : '#ef4444', e.isBoss ? 3.8 : 2); });
+          mmCtx.fillStyle = '#fde047'; mmCtx.beginPath(); mmCtx.arc(43, 43, 3.2, 0, Math.PI * 2); mmCtx.fill();
+
+          renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', function () {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.__ENGINE_READY__ = true;
+        loadStatus.textContent = '3D world ready — tap ENTER THE WORLD!';
+        animate();
+        if (startRequested) { startBtn.disabled = false; startBtn.textContent = 'ENTER THE WORLD'; enterWorldHandler(); }
+      } catch (err) {
+        console.error('Ramayana 3D startup failed:', err);
+        showError((err && err.message) ? err.message : '3D engine could not start');
+        startFallbackGame();
+      }
+    }
+    loadThree(0);
+  })();
+  </script>
+</body>
+</html>
